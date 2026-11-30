@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test.describe('Navigation and Integration', () => {
   test('should navigate between all pages using the UI', async ({ page }) => {
@@ -7,7 +7,7 @@ test.describe('Navigation and Integration', () => {
     await expect(page).toHaveURL('/');
 
     // Navigate to Focus
-    await page.getByRole('link', { name: /Focus sessions/ }).click();
+    await page.getByRole('main').getByRole('link', { name: /Focus sessions/ }).click();
     await expect(page).toHaveURL('/focus');
     await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
 
@@ -31,7 +31,7 @@ test.describe('Navigation and Integration', () => {
   test('should handle direct URL navigation to all pages', async ({ page }) => {
     // Direct navigation to home
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'ADHD Focus Companion' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'A calmer way to get through the day.' })).toBeVisible();
 
     // Direct navigation to Focus
     await page.goto('/focus');
@@ -54,7 +54,7 @@ test.describe('Navigation and Integration', () => {
 
       // Test home page
       await page.goto('/');
-      const homeHeading = page.getByRole('heading', { name: 'ADHD Focus Companion' });
+      const homeHeading = page.getByRole('heading', { level: 1, name: 'A calmer way to get through the day.' });
       await homeHeading.waitFor({ state: 'visible', timeout: 10000 });
       await expect(homeHeading).toBeVisible();
 

@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test.describe('Focus Timer Page', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/focus', { waitUntil: 'domcontentloaded' });
+    await page.goto('/focus');
     // Wait for the page heading to ensure the page is ready
     await page.getByRole('heading', { level: 1, name: /focus timer/i }).waitFor({
       state: 'visible',
@@ -15,6 +15,7 @@ test.describe('Focus Timer Page', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: /focus timer/i })
     ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View session history' })).toBeVisible();
   });
 
   test('should display the timer with initial time', async ({ page }) => {

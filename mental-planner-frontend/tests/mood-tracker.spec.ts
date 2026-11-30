@@ -1,8 +1,9 @@
-import { test, expect, Locator, Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test.describe('Mood Tracker Page', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/mood-tracker', { waitUntil: 'domcontentloaded' });
+    await page.goto('/mood-tracker');
     // Wait for the page heading to ensure the page is ready
     await page
       .getByRole('heading', { level: 1, name: /how are you feeling/i })
@@ -30,9 +31,7 @@ test.describe('Mood Tracker Page', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: /how are you feeling/i })
     ).toBeVisible();
-    await expect(
-      page.getByText('Track your mood and contributing factors')
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View journal history' })).toBeVisible();
   });
 
   test('should display mood selection options', async ({ page }) => {
