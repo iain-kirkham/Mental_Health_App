@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test.describe('Navigation and Integration', () => {
   test('should navigate between all pages using the UI', async ({ page }) => {
@@ -7,9 +7,9 @@ test.describe('Navigation and Integration', () => {
     await expect(page).toHaveURL('/');
 
     // Navigate to Pomodoro
-    await page.getByRole('link', { name: /Pomodoro Timer/ }).click();
+    await page.getByRole('main').getByRole('link', { name: /Focus sessions/ }).click();
     await expect(page).toHaveURL('/pomodoro');
-    await expect(page.getByRole('heading', { level: 1, name: /pomodoro timer/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
 
     // Navigate back to home (assuming there's a navigation element)
     await page.goto('/');
@@ -31,11 +31,11 @@ test.describe('Navigation and Integration', () => {
   test('should handle direct URL navigation to all pages', async ({ page }) => {
     // Direct navigation to home
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'ADHD Focus Companion' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'A calmer way to get through the day.' })).toBeVisible();
 
     // Direct navigation to Pomodoro
     await page.goto('/pomodoro');
-    await expect(page.getByRole('heading', { level: 1, name: /pomodoro timer/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
 
     // Direct navigation to Mood Tracker
     await page.goto('/mood-tracker');
@@ -54,13 +54,13 @@ test.describe('Navigation and Integration', () => {
 
       // Test home page
       await page.goto('/');
-      const homeHeading = page.getByRole('heading', { name: 'ADHD Focus Companion' });
+      const homeHeading = page.getByRole('heading', { level: 1, name: 'A calmer way to get through the day.' });
       await homeHeading.waitFor({ state: 'visible', timeout: 10000 });
       await expect(homeHeading).toBeVisible();
 
       // Test Pomodoro page
       await page.goto('/pomodoro');
-      const pomodoroHeading = page.getByRole('heading', { level: 1, name: /pomodoro timer/i });
+      const pomodoroHeading = page.getByRole('heading', { level: 1, name: /focus timer/i });
       await pomodoroHeading.waitFor({ state: 'visible', timeout: 10000 });
       await expect(pomodoroHeading).toBeVisible();
 
@@ -131,7 +131,7 @@ test.describe('Navigation and Integration', () => {
     } catch (e) {
       // Fallback: navigate directly if the link didn't work but the route should be reachable
       await page.goto('/pomodoro', { waitUntil: 'networkidle' });
-      await expect(page.getByRole('heading', { level: 1, name: /pomodoro timer/i })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
     }
 
     // Go back
@@ -341,6 +341,6 @@ test.describe('Navigation and Integration', () => {
     await page.goto('/pomodoro');
 
     // Verify page loaded correctly
-    await expect(page.getByRole('heading', { level: 1, name: /pomodoro timer/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
   });
 });
