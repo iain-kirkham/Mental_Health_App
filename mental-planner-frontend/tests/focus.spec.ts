@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures';
 
-test.describe('Pomodoro Timer Page', () => {
+test.describe('Focus Timer Page', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/pomodoro');
+    await page.goto('/focus');
     // Wait for the page heading to ensure the page is ready
     await page.getByRole('heading', { level: 1, name: /focus timer/i }).waitFor({
       state: 'visible',

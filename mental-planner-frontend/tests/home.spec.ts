@@ -19,8 +19,8 @@ test.describe('Home Page', () => {
     await expect(main.getByRole('link', { name: /Planner/ })).toHaveAttribute('href', '/planner');
     await expect(main.getByText('Lay tasks across the week')).toBeVisible();
 
-    await expect(main.getByRole('link', { name: /Focus sessions/ })).toHaveAttribute('href', '/pomodoro');
-    await expect(main.getByText('Run a Pomodoro timer against a task')).toBeVisible();
+    await expect(main.getByRole('link', { name: /Focus sessions/ })).toHaveAttribute('href', '/focus');
+    await expect(main.getByText('Run a focus timer against a task')).toBeVisible();
 
     await expect(main.getByRole('link', { name: /Mood tracker/ })).toHaveAttribute('href', '/mood-tracker');
     await expect(main.getByText("Log how you're doing")).toBeVisible();
@@ -29,7 +29,7 @@ test.describe('Home Page', () => {
   test('should navigate to the focus timer when clicking Focus sessions', async ({ page }) => {
     const link = page.getByRole('main').getByRole('link', { name: /Focus sessions/ });
 
-    await Promise.all([page.waitForURL('**/pomodoro'), link.click()]);
+    await Promise.all([page.waitForURL('**/focus'), link.click()]);
 
     await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
   });
