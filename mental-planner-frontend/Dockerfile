@@ -1,6 +1,9 @@
 # syntax=docker.io/docker/dockerfile:1
 
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
+
+# Node 25+ no longer bundles corepack; install it so `corepack enable pnpm` works
+RUN npm install -g corepack@latest
 
 # Install dependencies only when needed
 FROM base AS deps
