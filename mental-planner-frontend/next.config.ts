@@ -4,4 +4,7 @@
 // so it must stay unset for Vercel (and local) builds.
 module.exports = {
   output: process.env.DOCKER_BUILD === 'true' ? 'standalone' : undefined,
+  // Next allows one dev server per build folder. The signed-in end-to-end tests set this so
+  // they can run beside your own `pnpm dev`.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
 };
