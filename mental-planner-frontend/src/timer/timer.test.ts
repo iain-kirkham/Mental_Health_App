@@ -1,32 +1,60 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskResponseDTO } from "@/types";
-import type { CompletedFocusSession, RunEntry, TimerServer } from "./timer";
+import type { RunEntry, TimerServer } from "./runSaves";
+import type { CompletedFocusSession } from "./timer";
 
 const MINUTE = 60_000;
 
 /** An in-memory backend holding each Task's Actual minutes. */
 class FakeServer implements TimerServer {
+  userId: string | null = "user_1";
   totals = new Map<number, number>([[1, 10], [2, 0]]);
   entries: RunEntry[] = [];
-  errors: string[] = [];
-  failSaves = false;
+  delays = 0;
+  offline = false;
+  /** Changes arrive, but the browser never hears back. */
+  loseReplies = false;
+
+  private request<T>(handle: () => T): T {
+    if (this.offline) throw new TypeError("Failed to fetch");
+    return handle();
+  }
+  private change<T>(handle: () => T): T {
+    const reply = this.request(handle);
+    if (this.loseReplies) throw new TypeError("Failed to fetch");
+    return reply;
+  }
+  private async requireTask(taskId: number | null) {
+    // The class from the current copy of the module, so `instanceof` works in the newest tab.
+    const { TaskGoneError } = await import("./runSaves");
+    if (taskId !== null && !this.totals.has(taskId)) throw new TaskGoneError();
+  }
 
   async getActualMinutes(taskId: number) {
-    return this.totals.get(taskId) ?? 0;
+    await this.requireTask(taskId);
+    return this.request(() => this.totals.get(taskId)!);
   }
   async setActualMinutes(taskId: number, actualMinutes: number) {
-    if (this.failSaves) throw new Error("offline");
-    this.totals.set(taskId, actualMinutes);
+    this.change(() => this.totals.set(taskId, actualMinutes));
   }
   async logEntry(entry: RunEntry) {
-    this.entries.push(entry);
-    return this.entries.length;
+    await this.requireTask(entry.taskId);
+    return this.change(() => this.entries.push(entry));
   }
-  reportError(_error: unknown, fallbackMessage: string) {
-    this.errors.push(fallbackMessage);
+  async findEntry(entry: RunEntry) {
+    return this.request(() => {
+      const index = this.entries.findIndex((other) => other.startedAt === entry.startedAt);
+      return index === -1 ? null : index + 1;
+    });
   }
+  saveDelayed() {
+    this.delays++;
+  }
+  savedElsewhere = vi.fn();
 }
+
+let closeTabs: (() => void)[] = [];
 
 /** Loads a fresh copy of the module, as a new tab or a page reload would. localStorage is shared. */
 async function openTab(server: TimerServer) {
@@ -34,8 +62,37 @@ async function openTab(server: TimerServer) {
   const { timer } = await import("./timer");
   const views = await import("./useRun");
   timer.connect(server);
-  await timer.restore();
-  return { timer, ...views };
+  const close = timer.restore();
+  closeTabs.push(close);
+  return { timer, close, ...views };
+}
+
+/** One lock per name for every tab, like the browser's. */
+function fakeLocks() {
+  const queues = new Map<string, Promise<unknown>>();
+  return {
+    request: (name: string, job: () => Promise<unknown>) => {
+      const next = (queues.get(name) ?? Promise.resolve()).then(job);
+      queues.set(name, next.catch(() => {}));
+      return next;
+    },
+  };
+}
+
+/** Browsers tell other tabs when storage changes; jsdom has one window, so tell them all. */
+function announceStorageChanges() {
+  const setItem = Storage.prototype.setItem;
+  const removeItem = Storage.prototype.removeItem;
+  const announce = (key: string) =>
+    setTimeout(() => act(() => void window.dispatchEvent(new StorageEvent("storage", { key }))), 0);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+    setItem.call(this, key, value);
+    announce(key);
+  });
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, key) {
+    removeItem.call(this, key);
+    announce(key);
+  });
 }
 
 function task(id: number, overrides: Partial<TaskResponseDTO> = {}): TaskResponseDTO {
@@ -68,9 +125,15 @@ describe("timer", () => {
     vi.setSystemTime(new Date(2026, 11, 24, 9, 0, 0));
     localStorage.clear();
     server = new FakeServer();
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { locks: fakeLocks() }));
+    announceStorageChanges();
   });
 
   afterEach(() => {
+    closeTabs.forEach((close) => close());
+    closeTabs = [];
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.clearAllTimers();
     vi.useRealTimers();
   });
@@ -247,7 +310,7 @@ describe("timer", () => {
       expect.objectContaining({ taskId: null, minutes: 5, endedAt: new Date(deletedAt).toISOString() }),
     ]);
     expect(server.totals.get(1)).toBe(10);
-    expect(server.errors).toEqual([]);
+    expect(server.delays).toBe(0);
   });
 
   it("records nothing when cancelled before any pause", async () => {
@@ -263,14 +326,14 @@ describe("timer", () => {
 
   it("includes minutes from a failed save in the next one", async () => {
     const { timer } = await openTab(server);
-    server.failSaves = true;
+    server.offline = true;
     timer.startStopwatch(1);
     await pass(5 * MINUTE);
     timer.pause();
     await pass(0);
-    expect(server.errors).toEqual(["Unable to save tracked time."]);
+    expect(server.delays).toBe(1);
 
-    server.failSaves = false;
+    server.offline = false;
     timer.resume();
     await pass(5 * MINUTE);
     timer.pause();
@@ -282,7 +345,7 @@ describe("timer", () => {
     const first = await openTab(server);
     first.timer.startFocus(1, 25);
     await pass(5 * MINUTE);
-    vi.clearAllTimers(); // the page closes
+    first.close();
     vi.setSystemTime(new Date(2026, 11, 24, 12, 0, 0));
 
     await openTab(server);
@@ -302,6 +365,206 @@ describe("timer", () => {
 
     expect(server.totals.get(1)).toBe(35);
     expect(server.entries).toHaveLength(1);
+  });
+
+  describe("when time can't be saved", () => {
+    it("saves a finished Run once back online, telling the user only once", async () => {
+      const { timer, useRun } = await openTab(server);
+      const { result } = renderHook(() => useRun());
+      server.offline = true;
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      timer.stop();
+      await pass(0);
+      timer.retrySaves();
+      await pass(0);
+      expect(result.current).toBeNull();
+      expect(server.delays).toBe(1);
+
+      server.offline = false;
+      timer.retrySaves();
+      await pass(0);
+      timer.retrySaves();
+      await pass(0);
+      expect(server.totals.get(1)).toBe(15);
+      expect(server.entries).toEqual([expect.objectContaining({ taskId: 1, minutes: 5 })]);
+    });
+
+    it("saves it when the app is reopened, along with Runs from other Tasks", async () => {
+      const first = await openTab(server);
+      server.offline = true;
+      first.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      first.timer.startStopwatch(2);
+      await pass(7 * MINUTE);
+      first.timer.stop();
+      await pass(0);
+      first.close();
+
+      server.offline = false;
+      await openTab(server);
+      await pass(0);
+      expect([server.totals.get(1), server.totals.get(2)]).toEqual([15, 7]);
+      expect(server.entries.map((entry) => entry.minutes).sort()).toEqual([5, 7]);
+    });
+
+    it("doesn't count time twice when only the reply was lost", async () => {
+      const { timer } = await openTab(server);
+      server.loseReplies = true;
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      timer.pause();
+      await pass(0);
+      timer.resume();
+      await pass(3 * MINUTE);
+      timer.stop();
+      await pass(0);
+
+      server.loseReplies = false;
+      timer.retrySaves();
+      await pass(0);
+      expect(server.totals.get(1)).toBe(18);
+      expect(server.entries).toEqual([expect.objectContaining({ minutes: 8 })]);
+    });
+
+    it("keeps the time when the Task is gone by the time it is saved", async () => {
+      const { timer } = await openTab(server);
+      server.offline = true;
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      timer.stop();
+      await pass(0);
+
+      server.offline = false;
+      server.totals.delete(1);
+      timer.retrySaves();
+      await pass(0);
+      expect(server.entries).toEqual([expect.objectContaining({ taskId: null, minutes: 5 })]);
+    });
+
+    it("keeps the entry when the Task is deleted elsewhere after its minutes were saved", async () => {
+      const { timer } = await openTab(server);
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      timer.pause();
+      await pass(0);
+      server.totals.delete(1);
+      timer.stop();
+      await pass(0);
+
+      expect(server.entries).toEqual([expect.objectContaining({ taskId: null, minutes: 5 })]);
+      expect(server.delays).toBe(0);
+    });
+
+    it("never saves one user's time as another's", async () => {
+      const { timer } = await openTab(server);
+      server.offline = true;
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      timer.stop();
+      await pass(0);
+
+      const other = new FakeServer();
+      other.userId = "user_2";
+      timer.connect(other);
+      await pass(0);
+      expect(other.entries).toEqual([]);
+
+      server.offline = false;
+      timer.connect(server);
+      await pass(0);
+      expect(server.entries).toHaveLength(1);
+    });
+
+    it("finds the entry for a reflection once it can be saved", async () => {
+      const { timer } = await openTab(server);
+      const completed: CompletedFocusSession[] = [];
+      timer.onFocusSessionCompleted((session) => completed.push(session));
+      server.offline = true;
+      timer.startFocus(1, 25);
+      await pass(25 * MINUTE);
+      expect(completed).toHaveLength(1);
+      expect(await timer.savedEntryId(completed[0].runKey)).toBeNull();
+
+      server.offline = false;
+      expect(await timer.savedEntryId(completed[0].runKey)).toBe(1);
+      expect(server.entries).toHaveLength(1);
+    });
+  });
+
+  describe("in several tabs", () => {
+    it("shows and controls the same Run everywhere", async () => {
+      const first = await openTab(server);
+      const second = await openTab(server);
+      const inFirst = renderHook(() => first.useRun());
+      const inSecond = renderHook(() => second.useRun());
+
+      first.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      expect(inSecond.result.current).toMatchObject({ taskId: 1, running: true, elapsedSeconds: 300 });
+
+      second.timer.pause();
+      await pass(MINUTE);
+      expect(inFirst.result.current).toMatchObject({ running: false, elapsedSeconds: 300, unsavedSeconds: 0 });
+
+      first.timer.resume();
+      await pass(2 * MINUTE);
+      second.timer.stop();
+      await pass(MINUTE);
+      expect(inFirst.result.current).toBeNull();
+      expect(server.totals.get(1)).toBe(17);
+      expect(server.entries).toEqual([expect.objectContaining({ minutes: 7 })]);
+    });
+
+    it("records the Run another tab started when something else is timed", async () => {
+      const first = await openTab(server);
+      const second = await openTab(server);
+      const inFirst = renderHook(() => first.useRun());
+      first.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      second.timer.startStopwatch(2);
+      await pass(MINUTE);
+
+      expect(server.entries).toEqual([expect.objectContaining({ taskId: 1, minutes: 5 })]);
+      expect(inFirst.result.current).toMatchObject({ taskId: 2, elapsedSeconds: 60 });
+    });
+
+    it("asks for a reflection in only one tab", async () => {
+      const onCompleted = vi.fn();
+      const first = await openTab(server);
+      const second = await openTab(server);
+      first.timer.onFocusSessionCompleted(onCompleted);
+      second.timer.onFocusSessionCompleted(onCompleted);
+      first.timer.startFocus(1, 25);
+      await pass(26 * MINUTE);
+
+      expect(onCompleted).toHaveBeenCalledTimes(1);
+      expect(server.entries).toHaveLength(1);
+      expect(server.totals.get(1)).toBe(35);
+    });
+
+    it("asks in only one tab even when two notice at the same moment", async () => {
+      const announce = vi.fn();
+      const first = await import("./runSaves");
+      vi.resetModules();
+      const second = await import("./runSaves");
+      first.announceOnce("run", announce);
+      second.announceOnce("run", announce);
+      await pass(0);
+      expect(announce).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells the other tab that its loaded totals are out of date", async () => {
+      const first = await openTab(server);
+      const otherServer = new FakeServer();
+      await openTab(otherServer);
+      first.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      expect(otherServer.savedElsewhere).not.toHaveBeenCalled();
+      first.timer.pause();
+      await pass(MINUTE);
+      expect(otherServer.savedElsewhere).toHaveBeenCalled();
+    });
   });
 
   it("carries over a Run saved by the previous version", async () => {

@@ -2,8 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import useFocusReflection, { type CompletedFocusRun } from "@/hooks/useFocusReflection";
-import { claimFocusEntry } from "@/lib/focusEntryHandoff";
+import { toast } from "sonner";
+import useFocusReflection from "@/hooks/useFocusReflection";
 import { timer, type CompletedFocusSession } from "@/timer/timer";
 import type { EnergyRating } from "@/types";
 
@@ -58,14 +58,11 @@ export function FocusReflectionProvider({ children }: { children: React.ReactNod
 
   const handleSaveSession = useCallback(async () => {
     const completed = completedSessionRef.current;
-    const entryId = completed?.runKey ? await claimFocusEntry(completed.runKey) : null;
-    const completedRun: CompletedFocusRun = {
-      taskId: completed?.taskId ?? null,
-      durationMinutes: completed?.durationMinutes ?? 0,
-      startedAt: completed?.startedAt ?? null,
-    };
+    const getEntryId = async () => (completed ? timer.savedEntryId(completed.runKey) : null);
+    const result = await saveReflection(getEntryId, { score, notes: notes.trim(), energyRating });
 
-    const result = await saveReflection(entryId, completedRun, { score, notes: notes.trim(), energyRating });
+    // The form stays open with the user's input, and only the Focus page shows errorMessage.
+    if (!result.ok) toast.error(result.message);
 
     if (result.ok) {
       setShowSessionForm(false);

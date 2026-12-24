@@ -1,23 +1,31 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import { format } from "date-fns";
-import { beginFocusEntry } from "@/lib/focusEntryHandoff";
-import type { TimeEntrySource } from "@/types";
-import { readLedger, withSaveLock, writeLedger } from "./runLedger";
+import { readJson, removeItem, writeItem } from "./browserStorage";
+import {
+  addPendingSave,
+  announceOnce,
+  hasEnded,
+  LEDGER_KEY,
+  loggedEntryId,
+  savedMinutesOf,
+  sendPendingSaves,
+  type TimerServer,
+} from "./runSaves";
 
 /**
  * Times one Run at a time (a Stopwatch run or a Focus session - see CONTEXT.md) and records it.
  *
  * Callers say what the user did, via `timer`, and read what to show, via the hooks in ./useRun.
- * Everything else is private to this module: what the Task's total was, which minutes are already
- * saved, when a Run is over, and what gets recorded when it is.
+ * Everything else is private to this folder. The Run lives in browser storage and is shared by
+ * every open tab; getting its time to the server is ./runSaves' job.
  */
 
 export type RunKind = "stopwatch" | "focus";
 
 export type Run = {
-  /** Identifies this Run in the ledger and in the reflection handoff. */
   key: string;
+  /** Who started it; null if they were signed out. */
+  userId: string | null;
   kind: RunKind;
   taskId: number | null;
   /** Focus sessions only. */
@@ -33,30 +41,12 @@ export type Run = {
   savedMinutes: number;
 };
 
-export type RunEntry = {
-  taskId: number | null;
-  startedAt: string;
-  endedAt: string;
-  minutes: number;
-  entryDate: string;
-  source: TimeEntrySource;
-};
-
 export type CompletedFocusSession = {
   taskId: number | null;
   runKey: string;
   durationMinutes: number;
   startedAt: string;
 };
-
-/** Where Runs are recorded. The app connects an HTTP adapter; tests connect an in-memory one. */
-export interface TimerServer {
-  getActualMinutes(taskId: number): Promise<number>;
-  setActualMinutes(taskId: number, actualMinutes: number): Promise<void>;
-  /** Resolves to the new entry's id. */
-  logEntry(entry: RunEntry): Promise<number>;
-  reportError(error: unknown, fallbackMessage: string): void;
-}
 
 interface TimerState {
   run: Run | null;
@@ -93,6 +83,7 @@ function migrateLegacyRun(legacy: LegacyState): Run | null {
   const secondsAtLastPause = legacy.elapsedWhenPaused ?? 0;
   return {
     key: legacy.runKey,
+    userId: null,
     kind,
     taskId: legacy.activeTaskId ?? null,
     lengthMinutes: kind === "focus" ? (legacy.sessionLengthMinutes ?? null) : null,
@@ -105,128 +96,110 @@ function migrateLegacyRun(legacy: LegacyState): Run | null {
   };
 }
 
-export const useTimerState = create<TimerState>()(
-  persist((): TimerState => ({ run: null, elapsedSeconds: 0 }), {
-    name: "task-timer-state-v1",
-    version: 1,
-    migrate: (persisted, version) => {
-      if (version !== 0) return persisted as TimerState;
-      return { run: migrateLegacyRun((persisted ?? {}) as LegacyState), elapsedSeconds: 0 };
-    },
-    partialize: ({ run }) => ({ run }),
-    // localStorage isn't available during SSR; TimerStoreBridge calls timer.restore() on mount.
-    skipHydration: true,
-  })
-);
+/** What this tab shows. The Run itself is in browser storage. */
+export const useTimerState = create<TimerState>()(() => ({ run: null, elapsedSeconds: 0 }));
+
+const RUN_KEY = "task-timer-state-v1";
+
+function readSharedRun(): Run | null {
+  const stored = readJson<{ version?: number; state?: unknown }>(RUN_KEY);
+  if (!stored?.state) return null;
+  const run = stored.version === 1 ? (stored.state as { run: Run | null }).run : migrateLegacyRun(stored.state as LegacyState);
+  if (!run || hasEnded(run.key)) return null;
+  return { ...run, userId: run.userId ?? null, savedMinutes: Math.max(run.savedMinutes, savedMinutesOf(run.key)) };
+}
+
+function writeSharedRun(run: Run | null) {
+  if (run) writeItem(RUN_KEY, JSON.stringify({ version: 1, state: { run } }));
+  else removeItem(RUN_KEY);
+  showSharedRun();
+}
 
 let server: TimerServer | null = null;
+/** Between restore() and its cleanup. */
+let open = false;
 let interval: ReturnType<typeof setInterval> | null = null;
 const completionListeners = new Set<(session: CompletedFocusSession) => void>();
 
-/** Records a Run's first `seconds`: adds whatever isn't saved yet to its Task and, once the Run is
- * over, logs it as one TaskTimeEntry. */
-function record(run: Run, seconds: number, ending: { endedAt: string; completed: boolean } | null): void {
-  const minutes = Math.round(seconds / 60);
-
-  withSaveLock(async () => {
-    if (!server) return;
-    const target = server;
-    const ledger = readLedger(run.key);
-    if (ledger.ended) {
-      // Another tab already recorded this Run, so stop showing this tab's leftover copy.
-      if (useTimerState.getState().run?.key === run.key) show(null);
-      return;
-    }
-
-    if (ending) {
-      writeLedger(run.key, { ended: true });
-      if (minutes > 0) logRun(target, run, minutes, ending);
-    }
-
-    const alreadySaved = Math.max(ledger.savedMinutes, run.savedMinutes);
-    if (run.taskId === null || minutes <= alreadySaved) return;
-    try {
-      // Read at the last moment: any total the page holds may be stale, and time may have been
-      // added by hand since this Run began.
-      const total = await target.getActualMinutes(run.taskId);
-      await target.setActualMinutes(run.taskId, total + minutes - alreadySaved);
-      writeLedger(run.key, { savedMinutes: minutes });
-      const current = useTimerState.getState().run;
-      if (current?.key === run.key) {
-        useTimerState.setState({ run: { ...current, savedMinutes: minutes } });
-      }
-    } catch (error) {
-      // Not marked as saved, so the Run's next save includes these minutes.
-      target.reportError(error, "Unable to save tracked time.");
-    }
-  });
+/** Sends whatever isn't saved yet, then shows the result. */
+async function send() {
+  if (!server) return;
+  await sendPendingSaves(server);
+  showSharedRun();
 }
 
-function logRun(target: TimerServer, run: Run, minutes: number, ending: { endedAt: string; completed: boolean }) {
-  const entryId = target
-    .logEntry({
+/** Records a Run's first `seconds` against its Task and, once the Run is over, as one
+ * TaskTimeEntry. Call before clearing the Run, so closing the page can't lose it in between. */
+function record(run: Run, seconds: number, ending: { endedAt: string; completed: boolean } | null): void {
+  const minutes = Math.round(seconds / 60);
+  if (minutes === 0) return;
+
+  addPendingSave({
+    runKey: run.key,
+    userId: run.userId,
+    taskId: run.taskId,
+    minutes,
+    alreadySaved: run.savedMinutes,
+    entry: ending && {
       taskId: run.taskId,
       startedAt: run.startedAt,
       endedAt: ending.endedAt,
       minutes,
       entryDate: format(new Date(run.startedAt), "yyyy-MM-dd"),
       source: run.kind === "focus" ? "FOCUS" : "STOPWATCH",
-    })
-    .catch((error: unknown) => {
-      target.reportError(error, "Unable to save time entry.");
-      return null;
-    });
-
-  if (ending.completed) {
-    beginFocusEntry(run.key, entryId);
+    },
+  });
+  if (ending?.completed) {
     const session = { taskId: run.taskId, runKey: run.key, durationMinutes: minutes, startedAt: run.startedAt };
-    completionListeners.forEach((listener) => listener(session));
+    announceOnce(run.key, () => completionListeners.forEach((listener) => listener(session)));
   }
+  void send();
 }
 
-function stopTicking() {
-  if (interval) clearInterval(interval);
-  interval = null;
-}
-
-function show(run: Run | null) {
-  stopTicking();
+function showSharedRun() {
+  const run = readSharedRun();
   useTimerState.setState({ run, elapsedSeconds: run ? elapsedOf(run) : 0 });
-  if (run && run.segmentStartedAt !== null) interval = setInterval(tick, 1000);
+  const running = open && run !== null && run.segmentStartedAt !== null;
+  if (running && !interval) interval = setInterval(tick, 1000);
+  if (!running && interval) {
+    clearInterval(interval);
+    interval = null;
+  }
 }
 
 /** The current Run, after first ending it if it has reached its full length. */
 function currentRun(): Run | null {
-  const { run } = useTimerState.getState();
+  const run = readSharedRun();
   if (!run || run.segmentStartedAt === null || run.lengthMinutes === null) return run;
   const lengthSeconds = run.lengthMinutes * 60;
   if (elapsedOf(run) < lengthSeconds) return run;
 
   // It may have finished a while ago, e.g. while the page was closed.
   const endedAt = run.segmentStartedAt + (lengthSeconds - run.secondsAtLastPause) * 1000;
-  show(null);
   record(run, lengthSeconds, { endedAt: new Date(endedAt).toISOString(), completed: true });
+  writeSharedRun(null);
   return null;
 }
 
 function tick() {
-  const run = currentRun();
-  if (run) useTimerState.setState({ elapsedSeconds: elapsedOf(run) });
+  currentRun();
+  showSharedRun();
 }
 
 /** Ends a Run as it stood at `at`, recording all of its time. A Focus session ended this way is
  * recorded as a shorter one, without asking for a reflection. */
 function end(run: Run, at = Date.now()) {
-  show(null);
   const endedAt = (run.segmentStartedAt === null && run.lastPausedAt) || new Date(at).toISOString();
   record(run, elapsedOf(run, at), { endedAt, completed: false });
+  writeSharedRun(null);
 }
 
 function begin(kind: RunKind, taskId: number | null, lengthMinutes: number | null) {
   const previous = currentRun();
   if (previous) end(previous);
-  show({
+  writeSharedRun({
     key: newRunKey(),
+    userId: server?.userId ?? null,
     kind,
     taskId,
     lengthMinutes,
@@ -256,13 +229,13 @@ export const timer = {
       secondsAtLastPause: seconds,
       lastPausedAt: new Date().toISOString(),
     };
-    show(paused);
+    writeSharedRun(paused);
     record(paused, seconds, null);
   },
 
   resume: () => {
     const run = currentRun();
-    if (run && run.segmentStartedAt === null) show({ ...run, segmentStartedAt: Date.now() });
+    if (run && run.segmentStartedAt === null) writeSharedRun({ ...run, segmentStartedAt: Date.now() });
   },
 
   /** Ends a Stopwatch run, keeping all of its time. Focus sessions finish by themselves. */
@@ -288,14 +261,14 @@ export const timer = {
   cancel: () => {
     const run = currentRun();
     if (!run) return;
-    show(null);
     record(run, run.secondsAtLastPause, {
       endedAt: run.lastPausedAt ?? new Date().toISOString(),
       completed: false,
     });
+    writeSharedRun(null);
   },
 
-  /** Called when a Focus session reaches its full length, in the tab that recorded it. */
+  /** Called when a Focus session reaches its full length, in only one of the open tabs. */
   onFocusSessionCompleted: (listener: (session: CompletedFocusSession) => void) => {
     completionListeners.add(listener);
     return () => {
@@ -303,13 +276,36 @@ export const timer = {
     };
   },
 
-  /** App wiring: connect before restoring, so a session that finished while closed is recorded. */
+  /** The id of the TaskTimeEntry a finished Run left, saving it first if need be; null if it still
+   * can't be saved. */
+  savedEntryId: async (runKey: string): Promise<number | null> => {
+    await send();
+    return loggedEntryId(runKey);
+  },
+
+  /** App wiring: call whenever the server may be reachable again. */
+  retrySaves: () => void send(),
+
+  /** App wiring: connect before restoring, and again whenever the signed-in user changes. */
   connect: (adapter: TimerServer) => {
     server = adapter;
+    void send();
   },
-  restore: async () => {
-    await useTimerState.persist.rehydrate();
-    const run = currentRun();
-    if (run) show(readLedger(run.key).ended ? null : run);
+
+  /** App wiring: shows the shared Run and follows changes from other tabs, until the returned
+   * cleanup is called. */
+  restore: () => {
+    const onStorage = ({ key }: StorageEvent) => {
+      if (key === RUN_KEY || key === LEDGER_KEY || key === null) showSharedRun();
+      if (key === LEDGER_KEY) server?.savedElsewhere();
+    };
+    window.addEventListener("storage", onStorage);
+    open = true;
+    tick();
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      open = false;
+      showSharedRun();
+    };
   },
 };
