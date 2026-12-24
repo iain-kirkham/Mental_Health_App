@@ -13,7 +13,6 @@ import {
   updateSubtask as apiUpdateSubtask,
   updateTask as apiUpdateTask,
 } from "@/lib/tasks-api";
-import { useTimerStore } from "@/store/timerStore";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import type {
   SubtaskRequestDTO,
@@ -203,18 +202,6 @@ export default function useTasksForWeek(
     if (!query.isError) return;
     toast.error(toFriendlyMessage(query.error, "Unable to load tasks."));
   }, [query.isError, query.error]);
-
-  // Patches in the freshly-persisted actualMinutes whenever the global task stopwatch (which
-  // keeps running/persisting across route navigation) saves a task that's part of this list.
-  useEffect(() => {
-    return useTimerStore.subscribe((state) => {
-      const persisted = state.lastPersistedTask;
-      if (!persisted) return;
-      queryClient.setQueryData<TaskResponseDTO[]>(queryKey, (current) =>
-        current ? current.map((t) => (t.id === persisted.id ? persisted : t)) : current
-      );
-    });
-  }, [queryClient, queryKey]);
 
   const addTaskMutation = useTaskMutation<{ request: TaskRequestDTO; tempId: number }, TaskResponseDTO>(
     queryClient,

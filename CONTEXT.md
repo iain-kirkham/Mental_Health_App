@@ -10,8 +10,18 @@ A user-scheduled unit of work with a title, a scheduled date, and optional plann
 **TaskTimeEntry**:
 A single logged record of time spent on a Task — one Stopwatch run, one Focus session, or one hand-entered amount. Recorded as history; whether it also changes the Task's Actual minutes depends on its source.
 
+**Run**:
+One continuous intention to time something, as either a Stopwatch run or a Focus session. A Run spans its pauses: pausing saves the minutes so far but does not end it. It ends when it is stopped (Stopwatch only), cancelled, interrupted, or (Focus only) reaches its full length, and leaves at most one TaskTimeEntry. Starting to time something else, completing the Task, or deleting the Task all interrupt it; after a deletion, the entry is kept without a Task. A user has at most one Run at a time.
+_Avoid_: timer (the tool, not the thing being timed)
+
+**Stopwatch run**:
+An open-ended Run against a Task, with no target length.
+
+**Cancel**:
+Ending a Run by discarding only the time since its last pause. Minutes already saved at a pause are kept and recorded as a TaskTimeEntry.
+
 **Focus session**:
-A fixed-length timed run tracked against a Task, optionally rated afterward with a quality score (1–5) and an energy rating (energized/drained), plus free-text notes. Merges what used to be two separate things — a plain countdown timer and a standalone Pomodoro session — into one TaskTimeEntry source; see [ADR 0002](docs/adr/0002-unify-pomodoro-into-time-entries.md).
+A fixed-length Run, usually tracked against a Task. One interrupted before its full length is recorded as a shorter Focus session, without asking for a rating. A completed one is optionally rated afterward with a quality score (1–5) and an energy rating (energized/drained), plus free-text notes. Merges what used to be two separate things — a plain countdown timer and a standalone Pomodoro session — into one TaskTimeEntry source; see [ADR 0002](docs/adr/0002-unify-pomodoro-into-time-entries.md).
 _Avoid_: Pomodoro session, countdown session
 
 **Timer session** (planned — not yet implemented, see [ADR 0002](docs/adr/0002-unify-pomodoro-into-time-entries.md)):

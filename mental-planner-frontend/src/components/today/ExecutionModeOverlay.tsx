@@ -8,11 +8,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { useChannelColor } from '@/hooks/useChannelColor'
 import { useDebouncedCommit } from '@/hooks/useDebouncedCommit'
 import { useKeyedDraft } from '@/hooks/useKeyedDraft'
-import { useTimerStore } from '@/store/timerStore'
-import { useFocusSession } from '@/hooks/useTaskTimer'
+import { timer } from '@/timer/timer'
+import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
 import type { TaskResponseDTO } from '@/types'
 
-const PRESETS_MINUTES = [10, 25, 50]
 const NOTES_SAVE_DEBOUNCE_MS = 600
 
 interface ExecutionModeOverlayProps {
@@ -47,13 +46,6 @@ export default function ExecutionModeOverlay({
   onAddSubtask,
   onUpdateNotes,
 }: ExecutionModeOverlayProps) {
-  // Read directly rather than through useFocusSession: this is the exact session length to
-  // resume with (not re-derived from secondsLeft/elapsed, which would drift under rounding).
-  const sessionLengthMinutes = useTimerStore((state) => state.sessionLengthMinutes)
-  const startTimer = useTimerStore((state) => state.startTimer)
-  const pauseTimer = useTimerStore((state) => state.pauseTimer)
-  const cancelTimer = useTimerStore((state) => state.cancelTimer)
-
   const [requestedTaskId, setRequestedTaskId] = useState<number | null>(null)
   const [celebrating, setCelebrating] = useState(false)
   const [panelCollapsed, setPanelCollapsed] = useState(false)
@@ -85,24 +77,21 @@ export default function ExecutionModeOverlay({
   const task = currentIndex >= 0 ? openTasks[currentIndex] : null
   const channelColor = useChannelColor(task?.category)
 
-  const { isActiveHere: hasSession, running, secondsLeft, defaultMinutes } = useFocusSession(task)
+  const { focus: session, defaultMinutes } = useTaskRun(task)
+  const hasSession = session !== null
+  const running = session?.running ?? false
   // Keyed by task id (like notesDraft below) since this overlay stays mounted across the whole
   // queue - a bare useState would leak the previous task's manual choice onto the next one.
   const [selectedPreset, setManualPresetMinutes] = useKeyedDraft(task?.id ?? null, defaultMinutes)
   const [customMinutesInput, setCustomDraftText, resetCustomDraft] = useKeyedDraft(task?.id ?? null, '')
 
-  const timeLeft = hasSession ? secondsLeft! : selectedPreset * 60
+  const timeLeft = session?.secondsLeft ?? selectedPreset * 60
 
   const startPause = () => {
     if (!task) return
-    if (running) {
-      pauseTimer()
-      return
-    }
-    startTimer(task.id, task.actualMinutes, {
-      mode: 'focus',
-      sessionLengthMinutes: hasSession ? sessionLengthMinutes! : selectedPreset,
-    })
+    if (running) timer.pause()
+    else if (session) timer.resume()
+    else timer.startFocus(task.id, selectedPreset)
   }
 
   const goTo = (delta: number) => {
@@ -357,7 +346,7 @@ export default function ExecutionModeOverlay({
 
                   {!hasSession && (
                     <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Session length">
-                      {PRESETS_MINUTES.map((minutes) => (
+                      {FOCUS_PRESETS_MINUTES.map((minutes) => (
                         <button
                           key={minutes}
                           type="button"
@@ -412,7 +401,7 @@ export default function ExecutionModeOverlay({
                      * label ADHD users look for when they need a breather. */}
                     <button
                       type="button"
-                      onClick={pauseTimer}
+                      onClick={() => timer.pause()}
                       disabled={!running}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
                     >
@@ -421,7 +410,7 @@ export default function ExecutionModeOverlay({
                     </button>
                     <button
                       type="button"
-                      onClick={() => cancelTimer()}
+                      onClick={() => timer.cancel()}
                       disabled={!hasSession}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive disabled:pointer-events-none disabled:opacity-40"
                     >

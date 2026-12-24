@@ -12,25 +12,19 @@ import PageHeader from "@/components/PageHeader";
 import { TimerDisplay } from "./TimerDisplay";
 import { TimerControls } from "./TimerControls";
 import { useFocusReflectionContext } from "@/contexts/FocusReflectionContext";
-import { useTimerStore } from "@/store/timerStore";
+import { timer } from "@/timer/timer";
+import { defaultFocusMinutes, useRun } from "@/timer/useRun";
 import { getTasksForDate } from "@/lib/tasks-api";
-
-const DEFAULT_MINUTES = 5;
 
 export default function Timer() {
     const { submitStatus, errorMessage } = useFocusReflectionContext();
     const { getToken } = useAuth();
 
-    const mode = useTimerStore((state) => state.mode);
-    const storeIsRunning = useTimerStore((state) => state.isRunning);
-    const elapsedSeconds = useTimerStore((state) => state.elapsedSeconds);
-    const sessionLengthMinutes = useTimerStore((state) => state.sessionLengthMinutes);
-    const activeTaskId = useTimerStore((state) => state.activeTaskId);
-    const startTimer = useTimerStore((state) => state.startTimer);
-    const pauseTimer = useTimerStore((state) => state.pauseTimer);
-    const cancelTimer = useTimerStore((state) => state.cancelTimer);
+    const run = useRun();
+    // This page only shows Focus sessions; a Stopwatch run elsewhere is left alone.
+    const session = run?.kind === "focus" ? run : null;
 
-    const [inputTime, setInputTimeState] = React.useState(DEFAULT_MINUTES);
+    const [inputTime, setInputTimeState] = React.useState(() => defaultFocusMinutes(null));
     const [selectedTaskId, setSelectedTaskId] = React.useState<number | null>(null);
 
     const todayKey = format(new Date(), "yyyy-MM-dd");
@@ -42,10 +36,11 @@ export default function Timer() {
     // A Focus session in progress (running or paused mid-session) elsewhere overrides the
     // uncommitted local duration/task choice below - this page reflects whatever's actually
     // accumulating in the shared timer, not a second, disconnected "what I meant to start" state.
-    const hasFocusProgress = mode === "focus" && sessionLengthMinutes !== null;
-    const isRunning = storeIsRunning && mode === "focus";
-    const totalTime = hasFocusProgress ? sessionLengthMinutes * 60 : inputTime * 60;
-    const timeLeft = hasFocusProgress ? Math.max(0, totalTime - elapsedSeconds) : inputTime * 60;
+    const hasFocusProgress = session !== null;
+    const isRunning = session?.running ?? false;
+    const activeTaskId = session?.taskId ?? null;
+    const totalTime = session?.lengthSeconds ?? inputTime * 60;
+    const timeLeft = session?.secondsLeft ?? totalTime;
     const showAlert = false; // focus-session-expiry alert now happens via the reflection form opening itself
 
     const setInputTime = (minutes: number) => {
@@ -63,23 +58,17 @@ export default function Timer() {
     const handleSelectTask = (taskId: number | null) => {
         setSelectedTaskId(taskId);
         const task = taskId ? todaysTasks.find((t) => t.id === taskId) : null;
-        setInputTime(task?.plannedMinutes && task.plannedMinutes > 0 ? task.plannedMinutes : DEFAULT_MINUTES);
+        setInputTime(defaultFocusMinutes(task));
     };
 
     const startPause = () => {
-        if (isRunning) {
-            pauseTimer();
-            return;
-        }
-        const taskId = hasFocusProgress ? activeTaskId : selectedTaskId;
-        const currentActualMinutes = taskId
-            ? (todaysTasks.find((t) => t.id === taskId)?.actualMinutes ?? 0)
-            : 0;
-        startTimer(taskId, currentActualMinutes, { mode: "focus", sessionLengthMinutes: inputTime });
+        if (isRunning) timer.pause();
+        else if (session) timer.resume();
+        else timer.startFocus(selectedTaskId, inputTime);
     };
 
     const reset = () => {
-        cancelTimer();
+        if (session) timer.cancel();
         setSelectedTaskId(null);
     };
 

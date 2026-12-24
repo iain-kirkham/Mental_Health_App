@@ -1,10 +1,10 @@
 /**
  * Bridges the gap between a Focus session's time entry being created (immediately, at run
- * completion, by TimerStoreBridge) and its reflection being attached (later, whenever the user
+ * completion, by the timer module) and its reflection being attached (later, whenever the user
  * submits the reflection form) - the two happen at different times, driven by different
  * components, with no guarantee the create-POST has resolved before the reflection is ready.
  *
- * Keyed by the run's runKey (see timerStore) rather than always overwriting a single slot, so a
+ * Keyed by the run's runKey (see timer/timer.ts) rather than always overwriting a single slot, so a
  * fast second run's reflection can't be attached to the first run's entry. Deliberately a plain
  * module-level variable, not store state: the in-flight Promise isn't serializable and has no
  * business surviving a reload.

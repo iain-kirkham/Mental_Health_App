@@ -203,6 +203,26 @@ test.describe('Focus Timer Page', () => {
     await expect(pauseButton).toBeVisible({ timeout: 10000 });
   });
 
+  test('should finish two sessions in a row and ask about each one', async ({ page }) => {
+    await page.clock.install();
+    await page.reload();
+    const timeInput = page.getByRole('spinbutton', { name: /duration|minutes/i }).first();
+
+    for (let session = 0; session < 2; session++) {
+      await timeInput.fill('10');
+      await page.getByRole('button', { name: /start timer|start/i }).first().click();
+      await expect(page.getByRole('button', { name: /pause timer|pause/i }).first()).toBeVisible();
+
+      await page.clock.fastForward('10:01');
+
+      const cancel = page.getByRole('button', { name: /cancel|skip/i });
+      await expect(cancel).toBeVisible({ timeout: 10000 });
+      await cancel.click();
+      await expect(cancel).toBeHidden();
+      await expect(page.getByRole('button', { name: /start timer|start/i }).first()).toBeVisible();
+    }
+  });
+
   test('should handle navigation back to home', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveURL('/');

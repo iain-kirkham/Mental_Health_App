@@ -16,8 +16,8 @@ import DatePickerButton from './DatePickerButton'
 import PriorityPicker from './PriorityPicker'
 import CategoryColorPicker from './CategoryColorPicker'
 import { cn } from '@/lib/utils'
-import { useTimerStore } from '@/store/timerStore'
-import { useFocusSession, useLiveActualSeconds } from '@/hooks/useTaskTimer'
+import { timer } from '@/timer/timer'
+import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
 import useTaskTimeEntries from '@/hooks/useTaskTimeEntries'
 import { getScoreEmoji } from '@/lib/focus-format'
 import type { SubtaskResponseDTO, TaskPriority, TaskResponseDTO, TaskTimeEntryResponseDTO } from '@/types'
@@ -328,16 +328,18 @@ function TaskDetailForm({
   onUpdateSubtask,
   onOpenFocus,
 }: TaskDetailFormProps) {
-  const startTimer = useTimerStore((state) => state.startTimer)
-  const pauseTimer = useTimerStore((state) => state.pauseTimer)
-  const cancelTimer = useTimerStore((state) => state.cancelTimer)
+  const { focus: focusSession, stopwatch, liveActualSeconds, defaultMinutes } = useTaskRun(task)
+  const isTimerRunning = stopwatch?.running ?? false
 
-  const { isRunningHere: isTimerRunning, actualSeconds: liveSeconds } = useLiveActualSeconds(task)
-  const { isActiveHere: isFocusRunningHere, secondsLeft: focusSecondsLeft } = useFocusSession(task)
+  const toggleStopwatch = () => {
+    if (isTimerRunning) timer.pause()
+    else if (stopwatch) timer.resume()
+    else timer.startStopwatch(task.id)
+  }
 
   // TaskDetailForm remounts per task (key={task.id} below), so this only needs to read the
   // card's planned time once, at mount - no keyed-state trick needed like the overlays above.
-  const [selectedPreset, setSelectedPreset] = useState(task.plannedMinutes && task.plannedMinutes > 0 ? task.plannedMinutes : 30)
+  const [selectedPreset, setSelectedPreset] = useState(defaultMinutes)
 
   const [title, setTitle] = useState(task.title)
   const [description, setDescription] = useState(task.description ?? '')
@@ -470,33 +472,33 @@ function TaskDetailForm({
             variant="ghost"
             size="icon"
             className={cn('h-8 w-8 rounded-full', isTimerRunning && 'text-status-active')}
-            onClick={() => (isTimerRunning ? pauseTimer() : startTimer(task.id, task.actualMinutes))}
-            disabled={isFocusRunningHere}
-            aria-label={isFocusRunningHere ? 'Focus session in progress' : isTimerRunning ? 'Pause timer' : 'Start timer'}
+            onClick={toggleStopwatch}
+            disabled={focusSession !== null}
+            aria-label={focusSession ? 'Focus session in progress' : isTimerRunning ? 'Pause timer' : 'Start timer'}
           >
             {isTimerRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </Button>
-          {isFocusRunningHere ? (
+          {focusSession ? (
             <div className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold tabular-nums text-status-active">
-                {focusSecondsLeft != null ? formatLiveTime(focusSecondsLeft) : null}
+                {formatLiveTime(focusSession.secondsLeft ?? 0)}
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-full"
-                onClick={() => pauseTimer()}
-                aria-label="Pause focus session"
+                onClick={() => (focusSession.running ? timer.pause() : timer.resume())}
+                aria-label={focusSession.running ? 'Pause focus session' : 'Resume focus session'}
               >
-                <Pause className="h-3.5 w-3.5" />
+                {focusSession.running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-full"
-                onClick={() => cancelTimer()}
+                onClick={() => timer.cancel()}
                 aria-label="Cancel focus session"
               >
                 <X className="h-3.5 w-3.5" />
@@ -504,7 +506,7 @@ function TaskDetailForm({
             </div>
           ) : (
             <div className="flex items-center gap-1">
-              {[10, 30, 60].map((preset) => (
+              {FOCUS_PRESETS_MINUTES.map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -522,7 +524,7 @@ function TaskDetailForm({
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-full"
-                onClick={() => startTimer(task.id, task.actualMinutes, { mode: 'focus', sessionLengthMinutes: selectedPreset })}
+                onClick={() => timer.startFocus(task.id, selectedPreset)}
                 aria-label="Start focus session"
               >
                 <Zap className="h-3.5 w-3.5" />
@@ -533,7 +535,7 @@ function TaskDetailForm({
             label="Actual"
             minutes={task.actualMinutes}
             onSave={(minutes) => onUpdate(task.id, { actualMinutes: minutes })}
-            liveDisplay={isTimerRunning && liveSeconds != null ? formatLiveTime(liveSeconds) : null}
+            liveDisplay={liveActualSeconds !== null ? formatLiveTime(liveActualSeconds) : null}
           />
           <DurationField
             label="Planned"
