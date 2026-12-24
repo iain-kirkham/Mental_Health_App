@@ -10,6 +10,13 @@ import type {
   TimeEntryReflectionRequestDTO,
 } from "@/types";
 
+/** An error reply from the backend, for callers that need to know which. */
+export class HttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export async function getTasksForDate(
   date: string,
   getToken: () => Promise<string | null>
@@ -56,7 +63,7 @@ export async function getTaskById(
   const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/${id}`, { method: 'GET' }, getToken);
 
   if (!response.ok) {
-    throw new Error(`Failed to load task (${response.status})`);
+    throw new HttpError(`Failed to load task (${response.status})`, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO;
@@ -127,7 +134,7 @@ export async function updateActualMinutes(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to save tracked time (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO;
@@ -281,7 +288,7 @@ export async function logTimeEntry(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to log time entry (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskTimeEntryResponseDTO;

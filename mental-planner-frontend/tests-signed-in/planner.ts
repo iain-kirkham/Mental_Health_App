@@ -25,8 +25,9 @@ export async function addTask(page: Page, title: string): Promise<number> {
   return ((await response.json()) as TaskResponseDTO).id;
 }
 
+/** Opens the newest Task with this title: a retried test finds its earlier attempt's Task too. */
 export async function openTask(page: Page, title: string) {
-  await page.getByText(title, { exact: true }).first().click();
+  await page.getByText(title, { exact: true }).last().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Task title')).toHaveValue(title);
   return dialog;
@@ -34,6 +35,7 @@ export async function openTask(page: Page, title: string) {
 
 /** Reads what the backend has stored, as the signed-in user. */
 async function get<T>(page: Page, path: string): Promise<T | null> {
+  await page.waitForFunction(() => window.Clerk?.session); // not there yet just after a reload
   const token = await page.evaluate(() => window.Clerk.session?.getToken() ?? null);
   const response = await page.request.get(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   expect(response.ok(), `GET ${path} returned ${response.status()}`).toBe(true);
