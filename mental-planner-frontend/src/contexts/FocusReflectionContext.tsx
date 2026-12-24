@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useAuth } from "@clerk/nextjs";
 import useFocusReflection, { type CompletedFocusRun } from "@/hooks/useFocusReflection";
 import { claimFocusEntry } from "@/lib/focusEntryHandoff";
-import { useTimerStore } from "@/store/timerStore";
+import { timer, type CompletedFocusSession } from "@/timer/timer";
 import type { EnergyRating } from "@/types";
 
 type FocusReflectionContextValue = {
@@ -24,10 +24,10 @@ type FocusReflectionContextValue = {
 
 const FocusReflectionContext = createContext<FocusReflectionContextValue | null>(null);
 
-// Focus-session time-tracking itself lives in useTimerStore (shared with the plain task
-// stopwatch, so a task's tracked time has exactly one writer). This context owns only what's
+// Focus-session time-tracking itself lives in the timer module (shared with Stopwatch runs, so
+// a Task's tracked time has exactly one writer). This context owns only what's
 // left once a focus session completes: the score/energy/notes reflection form, and attaching it
-// to the entry TimerStoreBridge already logged for that run.
+// to the entry the timer already logged for that run.
 export function FocusReflectionProvider({ children }: { children: React.ReactNode }) {
   const { getToken } = useAuth();
   const { isSubmitting, submitStatus, errorMessage, saveReflection, setSubmitStatus } = useFocusReflection(getToken);
@@ -37,18 +37,16 @@ export function FocusReflectionProvider({ children }: { children: React.ReactNod
   const [notes, setNotes] = useState("");
   const [energyRating, setEnergyRating] = useState<EnergyRating | null>(null);
 
-  // Captured from timerStore at the moment a focus session completes, since timerStore clears
-  // its own session fields as part of that same completion - by the time the user fills in and
+  // Captured at the moment a focus session completes, since the timer has already let go of
+  // that Run - by the time the user fills in and
   // saves the reflection form, this ref is the only place that data is still available.
-  const completedSessionRef = useRef<{ taskId: number | null; runKey: string | null; durationMinutes: number; startedAt: string | null } | null>(null);
+  const completedSessionRef = useRef<CompletedFocusSession | null>(null);
   const statusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    return useTimerStore.subscribe((state, prevState) => {
-      if (state.lastCompletedSession && state.lastCompletedSession !== prevState.lastCompletedSession) {
-        completedSessionRef.current = state.lastCompletedSession;
-        setShowSessionForm(true);
-      }
+    return timer.onFocusSessionCompleted((session) => {
+      completedSessionRef.current = session;
+      setShowSessionForm(true);
     });
   }, []);
 

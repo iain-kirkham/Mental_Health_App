@@ -15,7 +15,7 @@ import { SignInButton, useClerk, useUser } from '@clerk/nextjs'
 import { Timer, LineChart, User, Home as HomeIcon, CalendarDays, Menu, X } from 'lucide-react'
 import React, { useState } from 'react'
 import PageInset from '@/components/PageInset'
-import { useTimerStore } from '@/store/timerStore'
+import { useRun } from '@/timer/useRun'
 import { formatTime } from '@/lib/focus-format'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -26,13 +26,10 @@ import { useQueryClient } from '@tanstack/react-query'
  * a plain task stopwatch running elsewhere shouldn't surface a Focus badge here.
  */
 function FocusCountdown() {
-    const mode = useTimerStore((state) => state.mode)
-    const isRunning = useTimerStore((state) => state.isRunning)
-    const elapsedSeconds = useTimerStore((state) => state.elapsedSeconds)
-    const sessionLengthMinutes = useTimerStore((state) => state.sessionLengthMinutes)
+    const run = useRun()
 
-    if (mode !== 'focus' || !isRunning || sessionLengthMinutes === null) return null
-    const timeLeft = Math.max(0, sessionLengthMinutes * 60 - elapsedSeconds)
+    if (!run?.running || run.secondsLeft === null) return null
+    const timeLeft = run.secondsLeft
 
     return (
         <span

@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react'
 import DraggableTaskCardShell from './DraggableTaskCardShell'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useTimerStore } from '@/store/timerStore'
+import { useRun } from '@/timer/useRun'
 import { makeQueueId } from '@/lib/timeline-drag-ids'
 import type { TaskResponseDTO } from '@/types'
 
@@ -66,13 +66,10 @@ export default function TodayColumn({
   onOpenDetail,
   onOpenFocus,
 }: TodayColumnProps) {
-  const activeTaskId = useTimerStore((state) => state.activeTaskId)
-  const isRunning = useTimerStore((state) => state.isRunning)
-  const elapsedSeconds = useTimerStore((state) => state.elapsedSeconds)
+  const run = useRun()
 
   const plannedTotal = tasks.reduce((sum, task) => sum + (task.plannedMinutes ?? 0), 0)
-  const liveExtraMinutes =
-    isRunning && activeTaskId !== null && tasks.some((task) => task.id === activeTaskId) ? elapsedSeconds / 60 : 0
+  const liveExtraMinutes = run?.running && tasks.some((task) => task.id === run.taskId) ? run.unsavedSeconds / 60 : 0
   const actualTotal = tasks.reduce((sum, task) => sum + task.actualMinutes, 0) + liveExtraMinutes
   const progressPct = plannedTotal > 0 ? Math.min(100, (actualTotal / plannedTotal) * 100) : 0
 

@@ -6,11 +6,10 @@ import { Pause, Play, Square, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { TimerDisplay } from '@/components/TimerDisplay'
 import { useKeyedDraft } from '@/hooks/useKeyedDraft'
-import { useTimerStore } from '@/store/timerStore'
-import { useFocusSession } from '@/hooks/useTaskTimer'
+import { timer } from '@/timer/timer'
+import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
 import type { TaskResponseDTO } from '@/types'
 
-const PRESETS_MINUTES = [10, 25, 50]
 
 interface FocusModeOverlayProps {
   task: TaskResponseDTO | null
@@ -18,14 +17,9 @@ interface FocusModeOverlayProps {
 }
 
 export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverlayProps) {
-  // Read directly rather than through useFocusSession: this is the exact session length to
-  // resume with (not re-derived from secondsLeft/elapsed, which would drift under rounding).
-  const sessionLengthMinutes = useTimerStore((state) => state.sessionLengthMinutes)
-  const startTimer = useTimerStore((state) => state.startTimer)
-  const pauseTimer = useTimerStore((state) => state.pauseTimer)
-  const cancelTimer = useTimerStore((state) => state.cancelTimer)
-
-  const { isActiveHere: hasSession, running, secondsLeft, defaultMinutes } = useFocusSession(task)
+  const { focus: session, defaultMinutes } = useTaskRun(task)
+  const hasSession = session !== null
+  const running = session?.running ?? false
   // Keyed by task id since this overlay stays mounted across different tasks (task changes via
   // prop, no remount) - a bare useState would leak the previous task's manual choice forward.
   const [selectedPreset, setManualPresetMinutes] = useKeyedDraft(task?.id ?? null, defaultMinutes)
@@ -43,18 +37,13 @@ export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverla
 
   if (!task) return null
 
-  const totalTime = hasSession ? sessionLengthMinutes! * 60 : selectedPreset * 60
-  const timeLeft = hasSession ? secondsLeft! : totalTime
+  const totalTime = session?.lengthSeconds ?? selectedPreset * 60
+  const timeLeft = session?.secondsLeft ?? totalTime
 
   const startPause = () => {
-    if (running) {
-      pauseTimer()
-      return
-    }
-    startTimer(task.id, task.actualMinutes, {
-      mode: 'focus',
-      sessionLengthMinutes: hasSession ? sessionLengthMinutes! : selectedPreset,
-    })
+    if (running) timer.pause()
+    else if (session) timer.resume()
+    else timer.startFocus(task.id, selectedPreset)
   }
 
   return (
@@ -85,7 +74,7 @@ export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverla
           <div className="flex flex-col items-center gap-5">
             {!hasSession && (
               <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Session length">
-                {PRESETS_MINUTES.map((minutes) => (
+                {FOCUS_PRESETS_MINUTES.map((minutes) => (
                   <button
                     key={minutes}
                     type="button"
@@ -115,7 +104,7 @@ export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverla
               {hasSession && (
                 <button
                   type="button"
-                  onClick={() => cancelTimer()}
+                  onClick={() => timer.cancel()}
                   className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   aria-label="End focus session"
                 >

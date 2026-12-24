@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { priorityDotClass } from '@/lib/task-priority'
 import { useChannelColor } from '@/hooks/useChannelColor'
-import { useLiveActualSeconds } from '@/hooks/useTaskTimer'
+import { useTaskRun } from '@/timer/useRun'
 import type { TaskResponseDTO } from '@/types'
 
 interface TaskCardProps {
@@ -51,7 +51,8 @@ export default function TaskCard({
 
   const channelColor = useChannelColor(task.category)
 
-  const { isRunningHere: isTimerRunning, actualSeconds: liveSeconds } = useLiveActualSeconds(task)
+  const { liveActualSeconds } = useTaskRun(task)
+  const isTimerRunning = liveActualSeconds !== null
 
   const hasSubtasks = task.subtasks.length > 0
   const completedSubtaskCount = task.subtasks.filter((subtask) => subtask.completed).length
@@ -61,7 +62,7 @@ export default function TaskCard({
   // Always render Actual as minutes:seconds (not hours:minutes) so restarting the timer
   // doesn't visually jump - e.g. a paused 45m task must read "45:00", not "0:45", the
   // instant you press play, since the live ticker uses the same minutes:seconds format.
-  const actualDisplay = formatLiveTime(isTimerRunning && liveSeconds != null ? liveSeconds : task.actualMinutes * 60)
+  const actualDisplay = formatLiveTime(liveActualSeconds ?? task.actualMinutes * 60)
   const timeBadgeText = hasPlanned ? `${actualDisplay} / ${formatLiveTime((task.plannedMinutes ?? 0) * 60)}` : actualDisplay
 
   const handleAddSubtask = (event: FormEvent) => {
