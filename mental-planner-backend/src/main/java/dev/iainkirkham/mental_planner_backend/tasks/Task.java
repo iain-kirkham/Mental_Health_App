@@ -9,11 +9,17 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
+/**
+ * Updates write only the columns that changed, so completing a Task can't put back an old
+ * actualMinutes when the timer saves that Task's time at the same moment.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "task")
 @Getter
 @Setter

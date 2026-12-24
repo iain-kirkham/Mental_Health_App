@@ -188,6 +188,68 @@ describe("timer", () => {
     expect(server.entries).toEqual([expect.objectContaining({ minutes: 5 })]);
   });
 
+  it.each([
+    ["running", false],
+    ["paused", true],
+  ])("records all of a %s Stopwatch run when stopped", async (_state, paused) => {
+    const { timer, useRun } = await openTab(server);
+    const { result } = renderHook(() => useRun());
+    timer.startStopwatch(1);
+    await pass(5 * MINUTE);
+    if (paused) timer.pause();
+    await pass(0);
+    timer.stop();
+    await pass(0);
+
+    expect(server.totals.get(1)).toBe(15);
+    expect(server.entries).toEqual([expect.objectContaining({ minutes: 5, source: "STOPWATCH" })]);
+    expect(result.current).toBeNull();
+  });
+
+  it("does not stop a Focus session", async () => {
+    const { timer, useRun } = await openTab(server);
+    const { result } = renderHook(() => useRun());
+    act(() => timer.startFocus(1, 25));
+    act(() => timer.stop());
+    expect(result.current).toMatchObject({ kind: "focus", running: true });
+  });
+
+  it("ends the Run when its Task is completed, without announcing it", async () => {
+    const { timer, useRun } = await openTab(server);
+    const { result } = renderHook(() => useRun());
+    const onCompleted = vi.fn();
+    timer.onFocusSessionCompleted(onCompleted);
+    timer.startFocus(1, 25);
+    await pass(8 * MINUTE);
+
+    timer.taskCompleted(2);
+    await pass(0);
+    expect(result.current).toMatchObject({ taskId: 1, running: true });
+
+    timer.taskCompleted(1);
+    await pass(0);
+    expect(server.totals.get(1)).toBe(18);
+    expect(server.entries).toEqual([expect.objectContaining({ taskId: 1, minutes: 8 })]);
+    expect(onCompleted).not.toHaveBeenCalled();
+    expect(result.current).toBeNull();
+  });
+
+  it("keeps a deleted Task's time without the Task, up to when it was deleted", async () => {
+    const { timer } = await openTab(server);
+    timer.startStopwatch(1);
+    await pass(5 * MINUTE);
+    const deletedAt = Date.now();
+    await pass(3 * MINUTE); // the delete was slow to reach the server
+    timer.taskDeleted(1, deletedAt);
+    await pass(0);
+
+    expect(server.entries).toEqual([
+      expect.objectContaining({ taskId: null, minutes: 5, endedAt: new Date(deletedAt).toISOString() }),
+    ]);
+    expect(server.totals.get(1)).toBe(10);
+    expect(server.errors).toEqual([]);
+  });
+
   it("records nothing when cancelled before any pause", async () => {
     const { timer } = await openTab(server);
     timer.startFocus(1, 25);

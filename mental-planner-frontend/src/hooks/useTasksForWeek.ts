@@ -13,6 +13,7 @@ import {
   updateSubtask as apiUpdateSubtask,
   updateTask as apiUpdateTask,
 } from "@/lib/tasks-api";
+import { timer } from "@/timer/timer";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import type {
   SubtaskRequestDTO,
@@ -300,17 +301,20 @@ export default function useTasksForWeek(
   );
 
   const setTaskCompletion = (id: number, completed: boolean) => {
+    if (completed) timer.taskCompleted(id);
     setCompletionMutation.mutate({ id, completed });
   };
 
-  const removeTaskMutation = useTaskMutation<{ id: number }, void>(queryClient, queryKey, {
+  const removeTaskMutation = useTaskMutation<{ id: number; deletedAt: number }, void>(queryClient, queryKey, {
     mutationFn: (vars) => apiDeleteTask(vars.id, getToken),
     updater: (current, vars) => current.filter((t) => t.id !== vars.id),
     fallbackMessage: "Unable to delete task.",
+    // Only once it has really gone: a failed delete should leave the Task's Run alone.
+    onSuccess: (_result, vars) => timer.taskDeleted(vars.id, vars.deletedAt),
   });
 
   const removeTask = (id: number) => {
-    removeTaskMutation.mutate({ id });
+    removeTaskMutation.mutate({ id, deletedAt: Date.now() });
   };
 
   // Moves a task to (possibly) a different day column at a given index, and renumbers that

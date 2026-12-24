@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { addMinutes } from 'date-fns'
-import { Expand, History, ListChecks, Pause, Pencil, Play, Plus, Timer as TimerIcon, Trash2, X, Zap } from 'lucide-react'
+import { Expand, History, ListChecks, Pause, Pencil, Play, Plus, Square, Timer as TimerIcon, Trash2, X, Zap } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -478,6 +478,18 @@ function TaskDetailForm({
           >
             {isTimerRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </Button>
+          {stopwatch && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 rounded-full"
+              onClick={() => timer.stop()}
+              aria-label="Stop timer"
+            >
+              <Square className="h-3.5 w-3.5" />
+            </Button>
+          )}
           {focusSession ? (
             <div className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold tabular-nums text-status-active">
