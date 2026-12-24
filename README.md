@@ -80,8 +80,16 @@ The application will now be running, and you can interact with the Pomodoro time
 **Frontend** (from `mental-planner-frontend`):
 ```bash
 pnpm test:unit  # Vitest unit tests
-pnpm test:e2e   # Playwright end-to-end tests
+pnpm test:e2e   # Playwright end-to-end tests, signed out
+pnpm test:e2e:signed-in   # Playwright end-to-end tests, signed in
 ```
+
+The signed-in tests use a real Clerk sign-in and the real backend with a throwaway database, on their own ports (3100 and 8081), so they never touch your dev servers or dev data. They need:
+- Docker running
+- `JAVA_HOME` pointing to Java 21
+- the Clerk **development** keys in `mental-planner-frontend/.env.local`
+
+The first run creates one Clerk user, `e2e+clerk_test@example.com`, in that development instance, and later runs reuse it.
 
 **Backend** (from `mental-planner-backend`):
 ```bash
