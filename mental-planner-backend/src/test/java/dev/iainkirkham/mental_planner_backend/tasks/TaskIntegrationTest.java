@@ -22,6 +22,9 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -47,6 +50,9 @@ class TaskIntegrationTest {
 
     @Autowired
     private SubtaskRepository subtaskRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private static final LocalDate FIXED_DATE = LocalDate.parse("2025-12-01");
     private static final String OTHER_USER_ID = "user_someone_else";
@@ -214,5 +220,25 @@ class TaskIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(taskRepository.findById(othersTask.getId())).isPresent();
+    }
+
+    @Test
+    void completingATask_ShouldKeepActualMinutesSavedAtTheSameMoment() {
+        Long taskId = createTaskInDb("Timed", TestAuthenticationConfig.TEST_USER_ID).getId();
+        TransactionTemplate completion = new TransactionTemplate(transactionManager);
+        TransactionTemplate timerSave = new TransactionTemplate(transactionManager);
+        timerSave.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        completion.executeWithoutResult(outer -> {
+            Task task = taskRepository.findById(taskId).orElseThrow();
+            // The timer's save lands after the completion has read the task, but before it commits.
+            timerSave.executeWithoutResult(inner ->
+                    taskRepository.findById(taskId).orElseThrow().recordTimerCheckpoint(15));
+            task.setCompleted(true);
+        });
+
+        Task saved = taskRepository.findById(taskId).orElseThrow();
+        assertThat(saved.isCompleted()).isTrue();
+        assertThat(saved.getActualMinutes()).isEqualTo(15);
     }
 }

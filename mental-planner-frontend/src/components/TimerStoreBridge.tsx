@@ -27,6 +27,9 @@ export function TimerStoreBridge() {
         queryClient.setQueriesData<TaskResponseDTO[]>({ queryKey: ['tasks'] }, (tasks) =>
           tasks?.map((task) => (task.id === taskId ? { ...task, actualMinutes: saved.actualMinutes } : task))
         )
+        // A Task edit finishing around now may have fetched the old total. While one is still in
+        // flight, leave refetching to it, so its optimistic update isn't overwritten.
+        if (queryClient.isMutating() === 0) void queryClient.invalidateQueries({ queryKey: ['tasks'] })
       },
       logEntry: async (entry) => {
         const created = await logTimeEntry({ ...entry, notes: null, score: null, energyRating: null }, getToken)

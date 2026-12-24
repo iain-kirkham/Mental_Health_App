@@ -70,8 +70,8 @@ function newRunKey(): string {
     : `run-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function elapsedOf(run: Run): number {
-  const current = run.segmentStartedAt === null ? 0 : Math.floor((Date.now() - run.segmentStartedAt) / 1000);
+function elapsedOf(run: Run, at = Date.now()): number {
+  const current = run.segmentStartedAt === null ? 0 : Math.floor((at - run.segmentStartedAt) / 1000);
   const total = run.secondsAtLastPause + Math.max(0, current);
   return run.lengthMinutes === null ? total : Math.min(total, run.lengthMinutes * 60);
 }
@@ -214,12 +214,17 @@ function tick() {
   if (run) useTimerState.setState({ elapsedSeconds: elapsedOf(run) });
 }
 
+/** Ends a Run as it stood at `at`, recording all of its time. A Focus session ended this way is
+ * recorded as a shorter one, without asking for a reflection. */
+function end(run: Run, at = Date.now()) {
+  show(null);
+  const endedAt = (run.segmentStartedAt === null && run.lastPausedAt) || new Date(at).toISOString();
+  record(run, elapsedOf(run, at), { endedAt, completed: false });
+}
+
 function begin(kind: RunKind, taskId: number | null, lengthMinutes: number | null) {
   const previous = currentRun();
-  if (previous) {
-    const endedAt = (previous.segmentStartedAt === null && previous.lastPausedAt) || new Date().toISOString();
-    record(previous, elapsedOf(previous), { endedAt, completed: false });
-  }
+  if (previous) end(previous);
   show({
     key: newRunKey(),
     kind,
@@ -258,6 +263,25 @@ export const timer = {
   resume: () => {
     const run = currentRun();
     if (run && run.segmentStartedAt === null) show({ ...run, segmentStartedAt: Date.now() });
+  },
+
+  /** Ends a Stopwatch run, keeping all of its time. Focus sessions finish by themselves. */
+  stop: () => {
+    const run = currentRun();
+    if (run?.kind === "stopwatch") end(run);
+  },
+
+  /** Ends the Run if it was timing this Task. */
+  taskCompleted: (taskId: number) => {
+    const run = currentRun();
+    if (run?.taskId === taskId) end(run);
+  },
+
+  /** Ends the Run if it was timing this Task, keeping its time without a Task. Call once the Task
+   * is really gone, with the time the user deleted it. */
+  taskDeleted: (taskId: number, deletedAt: number) => {
+    const run = currentRun();
+    if (run?.taskId === taskId) end({ ...run, taskId: null }, deletedAt);
   },
 
   /** Ends the Run, discarding only the time since its last pause. */
