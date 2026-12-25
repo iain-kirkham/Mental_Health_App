@@ -25,7 +25,7 @@ export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverla
   const [selectedPreset, setManualPresetMinutes] = useKeyedDraft(task?.id ?? null, defaultMinutes)
 
   // A session that was active for this task and then vanished (completed or cancelled) means the
-  // the Focus session's own lifecycle ended it - the reflection prompt (GlobalFocusReflectionModal) takes over
+  // the Focus session's own lifecycle ended it - the reflection prompt (FocusReflection) takes over
   // from here, so this overlay should step aside rather than sit open showing a reset 0:00 ring.
   const hadSessionRef = useRef(false)
   useEffect(() => {

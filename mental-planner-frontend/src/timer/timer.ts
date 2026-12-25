@@ -42,10 +42,10 @@ export type Run = {
 };
 
 export type CompletedFocusSession = {
-  taskId: number | null;
   runKey: string;
-  durationMinutes: number;
-  startedAt: string;
+  /** The id of the TaskTimeEntry it left, saving that first if need be; null if it still can't be
+   * saved. The timer keeps retrying, so never log the session elsewhere. */
+  savedEntryId: () => Promise<number | null>;
 };
 
 interface TimerState {
@@ -150,7 +150,13 @@ function record(run: Run, seconds: number, ending: { endedAt: string; completed:
     },
   });
   if (ending?.completed) {
-    const session = { taskId: run.taskId, runKey: run.key, durationMinutes: minutes, startedAt: run.startedAt };
+    const session: CompletedFocusSession = {
+      runKey: run.key,
+      savedEntryId: async () => {
+        await send();
+        return loggedEntryId(run.key);
+      },
+    };
     announceOnce(run.key, () => completionListeners.forEach((listener) => listener(session)));
   }
   void send();
@@ -281,13 +287,6 @@ export const timer = {
     return () => {
       completionListeners.delete(listener);
     };
-  },
-
-  /** The id of the TaskTimeEntry a finished Run left, saving it first if need be; null if it still
-   * can't be saved. */
-  savedEntryId: async (runKey: string): Promise<number | null> => {
-    await send();
-    return loggedEntryId(runKey);
   },
 
   /** App wiring: call whenever the server may be reachable again. */
