@@ -182,8 +182,8 @@ public class TaskService {
     }
 
     /**
-     * Updates only a task's tracked time. Used by the global task stopwatch so a
-     * pause/stop persist can never clobber other fields that changed concurrently
+     * Updates only a task's tracked time. Used by the timer and by hand corrections
+     * to the total, so that saving it can never clobber other fields that changed concurrently
      * elsewhere (e.g. completion state), unlike a full {@link #updateTask} replace.
      *
      * @param id The ID of the task to update.

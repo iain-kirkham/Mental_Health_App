@@ -1,4 +1,5 @@
 import { expect, test } from '../tests/fixtures';
+import { API_URL } from './environment';
 import { addTask, openTask, openToday, savedEntries, savedTask } from './planner';
 
 test('pausing then stopping a Stopwatch run saves one entry for the whole Run', async ({ page }) => {
@@ -85,4 +86,29 @@ test('a finished Focus session is saved with its reflection and listed in the hi
   await page.goto('/focus/history');
   const session = page.getByRole('listitem').filter({ hasText: 'Phone in another room' });
   await expect(session).toContainText('10 minute focus session');
+});
+
+test('editing a Task never overwrites time this page has not heard about', async ({ page }) => {
+  await openToday(page);
+  const id = await addTask(page, 'Draft the talk');
+  const task = await openTask(page, 'Draft the talk');
+
+  await task.getByRole('button', { name: '0:00', exact: true }).first().click(); // Actual, then Planned
+  await task.getByRole('spinbutton').fill('45');
+  await task.getByRole('spinbutton').press('Enter');
+  await expect.poll(async () => (await savedTask(page, id)).actualMinutes).toBe(45);
+  await expect(task.getByRole('button', { name: '45:00', exact: true })).toBeVisible();
+
+  // More time is saved from another device, while this page still shows 45.
+  const token = await page.evaluate(() => window.Clerk.session?.getToken() ?? null);
+  const saved = await page.request.put(`${API_URL}/api/tasks/${id}/actual-minutes`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { actualMinutes: 60 },
+  });
+  expect(saved.ok()).toBe(true);
+
+  await task.getByLabel('Task title').fill('Draft the keynote');
+  await task.getByLabel('Task title').blur();
+  await expect.poll(async () => (await savedTask(page, id)).title).toBe('Draft the keynote');
+  expect((await savedTask(page, id)).actualMinutes).toBe(60);
 });

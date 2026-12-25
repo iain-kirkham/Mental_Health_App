@@ -84,9 +84,13 @@ export async function createTask(
   return (await response.json()) as TaskResponseDTO;
 }
 
+/**
+ * `actualMinutes` is ignored by the backend. It is only sent so that a backend from before that
+ * change, which reads a missing total as 0, doesn't wipe it. Remove once that backend is deployed.
+ */
 export async function updateTask(
   id: number,
-  task: TaskRequestDTO,
+  task: TaskRequestDTO & { actualMinutes: number },
   getToken: () => Promise<string | null>
 ): Promise<TaskResponseDTO> {
   const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/${id}`, { method: 'PUT', body: JSON.stringify(task) }, getToken);
