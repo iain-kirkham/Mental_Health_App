@@ -11,7 +11,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { addDays, addMinutes, addWeeks, differenceInMinutes, format, isToday, parseISO, startOfWeek, subWeeks } from 'date-fns'
+import { addDays, addWeeks, format, isToday, parseISO, startOfWeek, subWeeks } from 'date-fns'
 import { ChevronLeft, ChevronRight, ListChecks, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DayColumn from '@/components/today/DayColumn'
@@ -22,31 +22,15 @@ import ExecutionModeOverlay from '@/components/today/ExecutionModeOverlay'
 import NewTaskModal from '@/components/today/NewTaskModal'
 import DatePickerButton from '@/components/today/DatePickerButton'
 import TodayColumn from '@/components/today/TodayColumn'
-import TimelineGrid, { GRID_HOURS, GRID_START_HOUR, HOUR_HEIGHT, TIMELINE_DROPPABLE_ID } from '@/components/today/TimelineGrid'
+import TimeBoxing from '@/components/today/TimeBoxing'
+import TimelineGrid from '@/components/today/TimelineGrid'
 import MobileTaskDrawer from '@/components/today/MobileTaskDrawer'
 import PageHeader from '@/components/PageHeader'
 import { cn } from '@/lib/utils'
-import { parseDragId } from '@/lib/timeline-drag-ids'
+import { NOT_BOXED } from '@/lib/time-box'
 import useTasksForWeek from '@/hooks/useTasksForWeek'
-import { useChannelColor } from '@/hooks/useChannelColor'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { TaskResponseDTO } from '@/types'
-
-/** Drag-ghost for the Today view's timeline drag/resize - same normal-border category coloring
- * as TaskCard and the timeline blocks. */
-function TimelineDragGhost({ task }: { task: TaskResponseDTO }) {
-  const channelColor = useChannelColor(task.category)
-  return (
-    <div
-      className={cn(
-        'max-w-52 rounded-md border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg',
-        task.category ? cn(channelColor.cardBorder, channelColor.cardFill) : 'border-border'
-      )}
-    >
-      {task.title || 'Untitled task'}
-    </div>
-  )
-}
 
 type ViewMode = 'week' | 'today'
 
@@ -96,7 +80,6 @@ export default function PlannerPage() {
   const focusTask = findTask(focusTaskId)
   const [executionModeOpen, setExecutionModeOpen] = useState(false)
   const [executionInitialTaskId, setExecutionInitialTaskId] = useState<number | null>(null)
-  const [draggingTimelineTask, setDraggingTimelineTask] = useState<TaskResponseDTO | null>(null)
   const [mobileQueueOpen, setMobileQueueOpen] = useState(false)
   // Below md there isn't room for the queue and the timeline grid side by side, so the queue
   // becomes a slide-out drawer over the grid instead (see the Today view render below).
@@ -156,76 +139,6 @@ export default function PlannerPage() {
     const destIndex = overTaskIndex === -1 ? destColumn.length : overTaskIndex
 
     void moveTask(taskId, destDateKey, destIndex)
-  }
-
-  // Time-boxing on the Today view: dragging a task (from the queue, or an already-placed block
-  // being repositioned) onto the timeline grid sets its startTime/endTime from the drop position,
-  // snapped to 15-minute increments and clamped to the visible grid window. Dragging a block's
-  // resize handle instead stretches/shrinks endTime, keeping startTime fixed.
-  const handleTimelineDragStart = (event: DragStartEvent) => {
-    const parsed = parseDragId(String(event.active.id))
-    if (parsed.kind === 'resize') return
-    // Dragging a task out of the mobile queue drawer needs the grid underneath to actually be
-    // visible to drop onto, so close the drawer the moment a drag starts rather than making the
-    // user close it first.
-    setMobileQueueOpen(false)
-    setDraggingTimelineTask(todayTasks.find((task) => task.id === parsed.taskId) ?? null)
-  }
-
-  const handleTimelineDragEnd = (event: DragEndEvent) => {
-    setDraggingTimelineTask(null)
-    const { active, over, delta } = event
-    const parsed = parseDragId(String(active.id))
-
-    if (parsed.kind === 'resize') {
-      const taskId = parsed.taskId
-      const task = todayTasks.find((t) => t.id === taskId)
-      if (!task || !task.startTime || !task.endTime) return
-
-      const start = new Date(task.startTime)
-      const currentDuration = Math.max(15, differenceInMinutes(new Date(task.endTime), start))
-      const deltaMinutes = Math.round(((delta.y / HOUR_HEIGHT) * 60) / 15) * 15
-      const startOffsetMinutes = (start.getHours() - GRID_START_HOUR) * 60 + start.getMinutes()
-      const maxDuration = GRID_HOURS * 60 - startOffsetMinutes
-      const newDuration = Math.min(maxDuration, Math.max(15, currentDuration + deltaMinutes))
-
-      // Stretching a block on the grid is the user re-estimating how long the task will take, so
-      // it feeds back into plannedMinutes - otherwise the card's planned/actual badge and the
-      // TodayColumn progress bar silently drift away from what the timeline actually shows.
-      void updateTask(taskId, { endTime: addMinutes(start, newDuration).toISOString(), plannedMinutes: newDuration })
-      return
-    }
-
-    if (!over || over.id !== TIMELINE_DROPPABLE_ID) return
-
-    const taskId = parsed.taskId
-    const task = todayTasks.find((t) => t.id === taskId)
-    if (!task) return
-
-    const activeRect = active.rect.current.translated
-    if (!activeRect) return
-    const offsetPx = activeRect.top - over.rect.top
-
-    const durationMinutes =
-      task.startTime && task.endTime
-        ? Math.max(15, differenceInMinutes(new Date(task.endTime), new Date(task.startTime)))
-        : task.plannedMinutes ?? 30
-
-    const gridMinutes = GRID_HOURS * 60
-    let startOffsetMinutes = Math.round(((offsetPx / HOUR_HEIGHT) * 60) / 15) * 15
-    startOffsetMinutes = Math.max(0, Math.min(startOffsetMinutes, gridMinutes - durationMinutes))
-
-    const start = addMinutes(new Date(new Date().setHours(GRID_START_HOUR, 0, 0, 0)), startOffsetMinutes)
-    const end = addMinutes(start, durationMinutes)
-
-    // Scheduling a task with no estimate yet (durationMinutes fell back to the default 30m box)
-    // should also set plannedMinutes, so the box the user just drew *is* the estimate going
-    // forward, not just a visual guess that the rest of the app never learns about.
-    void updateTask(taskId, { startTime: start.toISOString(), endTime: end.toISOString(), plannedMinutes: durationMinutes })
-  }
-
-  const handleUnscheduleTask = (taskId: number) => {
-    void updateTask(taskId, { startTime: null, endTime: null })
   }
 
   return (
@@ -368,7 +281,13 @@ export default function PlannerPage() {
         // boxes it. Below md there's no room for both side by side, so the queue becomes a
         // slide-out drawer over the grid instead (see isDesktop above).
         <div className="flex min-h-0 flex-1 gap-4 px-3 py-3 md:px-4">
-          <DndContext sensors={sensors} onDragStart={handleTimelineDragStart} onDragEnd={handleTimelineDragEnd}>
+          <TimeBoxing
+            date={new Date()}
+            tasks={todayTasks}
+            onChange={(taskId, changes) => void updateTask(taskId, changes)}
+            // On mobile the drawer covers the grid.
+            onPickUp={() => setMobileQueueOpen(false)}
+          >
             {isDesktop && (
               <div className="w-full max-w-sm shrink-0 border-r border-border pr-4">
                 <TodayColumn
@@ -388,10 +307,8 @@ export default function PlannerPage() {
               date={new Date()}
               tasks={todayTasks}
               onOpenDetail={(task) => setSelectedTaskId(task.id)}
-              onUnschedule={handleUnscheduleTask}
+              onUnschedule={(taskId) => void updateTask(taskId, NOT_BOXED)}
             />
-
-            <DragOverlay>{draggingTimelineTask ? <TimelineDragGhost task={draggingTimelineTask} /> : null}</DragOverlay>
 
             {!isDesktop && (
               <MobileTaskDrawer open={mobileQueueOpen} onOpenChange={setMobileQueueOpen}>
@@ -417,7 +334,7 @@ export default function PlannerPage() {
                 />
               </MobileTaskDrawer>
             )}
-          </DndContext>
+          </TimeBoxing>
         </div>
       )}
 
