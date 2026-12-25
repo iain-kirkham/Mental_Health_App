@@ -1,4 +1,5 @@
-import { API_ENDPOINTS, authenticatedFetch } from "@/lib/api-config";
+import { API_ENDPOINTS, authenticatedFetch, NotSignedInError } from "@/lib/api-config";
+import { isNetworkError } from "@/lib/connectivity";
 import type {
   SubtaskRequestDTO,
   SubtaskResponseDTO,
@@ -17,6 +18,18 @@ export class HttpError extends Error {
   }
 }
 
+/** Signed out for now, asked to slow down, or a server that is down or restarting. */
+const TEMPORARY_STATUSES = [401, 408, 429, 502, 503, 504];
+
+/** Whether a request failed for a reason that should pass, rather than being refused. */
+export function canRetryLater(error: unknown): boolean {
+  return (
+    isNetworkError(error) ||
+    error instanceof NotSignedInError ||
+    (error instanceof HttpError && TEMPORARY_STATUSES.includes(error.status))
+  );
+}
+
 export async function getTasksForDate(
   date: string,
   getToken: () => Promise<string | null>
@@ -28,7 +41,7 @@ export async function getTasksForDate(
   }
 
   if (!response.ok) {
-    throw new Error(`Failed to load tasks (${response.status})`);
+    throw new HttpError(`Failed to load tasks (${response.status})`, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO[];
@@ -50,7 +63,7 @@ export async function getTasksForDateRange(
   }
 
   if (!response.ok) {
-    throw new Error(`Failed to load tasks (${response.status})`);
+    throw new HttpError(`Failed to load tasks (${response.status})`, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO[];
@@ -78,7 +91,7 @@ export async function createTask(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to create task (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO;
@@ -94,7 +107,7 @@ export async function updateTask(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to update task (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO;
@@ -114,7 +127,7 @@ export async function updateCompletion(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to update task (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO;
@@ -149,7 +162,7 @@ export async function reorderTasks(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to reorder tasks (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO[];
@@ -159,7 +172,7 @@ export async function deleteTask(id: number, getToken: () => Promise<string | nu
   const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/${id}`, { method: 'DELETE' }, getToken);
 
   if (!response.ok) {
-    throw new Error(`Failed to delete task (${response.status})`);
+    throw new HttpError(`Failed to delete task (${response.status})`, response.status);
   }
 }
 
@@ -169,7 +182,7 @@ export async function archiveTask(id: number, getToken: () => Promise<string | n
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to archive task (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskResponseDTO;
@@ -189,7 +202,7 @@ export async function createSubtask(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to add subtask (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as SubtaskResponseDTO;
@@ -210,7 +223,7 @@ export async function updateSubtask(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to update subtask (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as SubtaskResponseDTO;
@@ -228,7 +241,7 @@ export async function deleteSubtask(
   );
 
   if (!response.ok) {
-    throw new Error(`Failed to delete subtask (${response.status})`);
+    throw new HttpError(`Failed to delete subtask (${response.status})`, response.status);
   }
 }
 
@@ -247,7 +260,7 @@ export async function getTaskTimeEntries(
   }
 
   if (!response.ok) {
-    throw new Error(`Failed to load time entries (${response.status})`);
+    throw new HttpError(`Failed to load time entries (${response.status})`, response.status);
   }
 
   return (await response.json()) as TaskTimeEntryResponseDTO[];
@@ -269,7 +282,7 @@ export async function getTimeEntriesInRange(
   }
 
   if (!response.ok) {
-    throw new Error(`Failed to load time entries (${response.status})`);
+    throw new HttpError(`Failed to load time entries (${response.status})`, response.status);
   }
 
   return (await response.json()) as TaskTimeEntryResponseDTO[];
@@ -308,7 +321,7 @@ export async function updateTimeEntryReflection(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const message = errorData.message || `Failed to save session reflection (${response.status})`;
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
 
   return (await response.json()) as TaskTimeEntryResponseDTO;
@@ -325,6 +338,6 @@ export async function deleteTimeEntry(
   );
 
   if (!response.ok) {
-    throw new Error(`Failed to delete time entry (${response.status})`);
+    throw new HttpError(`Failed to delete time entry (${response.status})`, response.status);
   }
 }

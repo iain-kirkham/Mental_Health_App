@@ -1,5 +1,5 @@
 import type { TimeEntrySource } from "@/types";
-import { keysStartingWith, readItem, readJson, removeItem, writeItem } from "./browserStorage";
+import { keysStartingWith, readItem, readJson, removeItem, withLock, writeItem } from "@/lib/browserStorage";
 
 /**
  * Gets each Run's time to the server exactly once, surviving lost connections, closed pages and
@@ -84,19 +84,6 @@ function writeLedger(runKey: string, changes: Partial<LedgerEntry>): void {
   const forgettable = others.filter((entry) => !isPending(entry));
   const kept = [...others.filter(isPending), ...forgettable.slice(-MAX_REMEMBERED)];
   writeItem(LEDGER_KEY, JSON.stringify([...kept, updated]));
-}
-
-const localQueues = new Map<string, Promise<void>>();
-
-/** Runs `job` once every earlier job with this lock has finished, across all tabs where the
- * browser supports it (Web Locks needs a secure context) and within this tab otherwise. */
-function withLock(name: string, job: () => Promise<void>): Promise<void> {
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    return navigator.locks.request(name, job) as Promise<void>;
-  }
-  const next = (localQueues.get(name) ?? Promise.resolve()).then(job);
-  localQueues.set(name, next.catch(() => {}));
-  return next;
 }
 
 export function savedMinutesOf(runKey: string): number {

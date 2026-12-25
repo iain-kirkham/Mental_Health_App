@@ -15,6 +15,7 @@ import { SignInButton, useClerk, useUser } from '@clerk/nextjs'
 import { Timer, LineChart, User, Home as HomeIcon, CalendarDays, Menu, X } from 'lucide-react'
 import React, { useState } from 'react'
 import PageInset from '@/components/PageInset'
+import { changeQueue } from '@/tasks/changeQueue'
 import { useRun } from '@/timer/useRun'
 import { formatTime } from '@/lib/focus-format'
 import { useQueryClient } from '@tanstack/react-query'
@@ -79,8 +80,12 @@ export function Navbar() {
     // Task data is cached to localStorage (see QueryProvider) so it survives reloads while
     // offline. That cache isn't scoped per-user, so it must be wiped on sign-out - otherwise
     // the next person to use this browser/profile could read the previous user's tasks.
-    const handleSignOut = () => {
-        void signOut(() => {
+    // Unsaved Task changes are wiped for the same reason, so they get a last chance to be saved.
+    const handleSignOut = async () => {
+        const unsaved = changeQueue.pending().length > 0 ? await changeQueue.flush(3_000) : 0
+        if (unsaved > 0 && !window.confirm("Some of your changes haven't been saved yet. Sign out and lose them?")) return
+        await signOut(() => {
+            changeQueue.clear()
             queryClient.clear()
             window.localStorage.removeItem('mha-query-cache')
         })

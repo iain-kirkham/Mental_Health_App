@@ -11,6 +11,9 @@ export const API_ENDPOINTS = {
   tasks: `${API_BASE_URL}/api/tasks`,
 } as const;
 
+/** There is no session to send a request with, at least for now. */
+export class NotSignedInError extends Error {}
+
 /**
  * Makes an authenticated API request with the Clerk JWT token.
  * This function should be used for all API calls to the backend that require authentication.
@@ -25,10 +28,11 @@ export async function authenticatedFetch(
   options: RequestInit = {}, 
   getToken: () => Promise<string | null>
 ): Promise<Response> {
-  const token = await getToken();
+  // Clerk can also throw here, e.g. when it can't refresh the token while offline.
+  const token = await getToken().catch(() => null);
   
   if (!token) {
-    throw new Error('No authentication token available');
+    throw new NotSignedInError('No authentication token available');
   }
 
   const headers = {

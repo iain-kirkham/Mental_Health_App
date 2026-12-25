@@ -19,8 +19,8 @@ function makeQueryClient() {
         gcTime: ONE_DAY_MS,
       },
       mutations: {
-        // Mutations made while offline go "paused" instead of failing outright,
-        // and get replayed by resumePausedMutations() once back online.
+        // Mutations made while offline go "paused" instead of failing outright, and resume once
+        // back online. (Task changes don't use mutations: see changeQueue.)
         networkMode: 'offlineFirst',
         // Mutations default to 0 retries, which skips the retryer's pause/offline check
         // entirely (that logic only runs on a retry attempt) - so a network failure would
@@ -59,14 +59,14 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
           // gets saved carries a live, non-JSON-serializable `promise` reference that
           // breaks restore (`promise.then is not a function`) once deserialize.
           shouldDehydrateQuery: (query) => query.queryKey[0] === 'tasks' && query.state.status === 'success',
-          // Unsaved changes last only as long as the page. Another tab could restore them from here
-          // too, and both would then save them.
+          // Unsaved Task changes are kept by the changeQueue instead. Restored from here, every open
+          // tab would save its own copy.
           shouldDehydrateMutation: () => false,
         },
       }}
       onSuccess={() => {
         // Show the restored Tasks straight away, but don't trust them to be up to date.
-        taskCache(queryClient).refresh()
+        void taskCache(queryClient).refresh()
       }}
     >
       {children}

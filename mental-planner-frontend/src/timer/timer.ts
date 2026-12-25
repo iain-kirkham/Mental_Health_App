@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { format } from "date-fns";
-import { readJson, removeItem, writeItem } from "./browserStorage";
+import { readJson, removeItem, writeItem } from "@/lib/browserStorage";
 import {
   addPendingSave,
   announceOnce,
@@ -242,6 +242,13 @@ export const timer = {
   stop: () => {
     const run = currentRun();
     if (run?.kind === "stopwatch") end(run);
+  },
+
+  /** A Task that may have been timed under a temporary id now has its real one. */
+  taskSaved: (tempId: number, taskId: number) => {
+    const run = currentRun();
+    if (run?.taskId === tempId) writeSharedRun({ ...run, taskId });
+    void send(); // time saved under the temporary id has been waiting for this
   },
 
   /** Ends the Run if it was timing this Task. */
