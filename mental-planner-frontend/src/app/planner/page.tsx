@@ -68,6 +68,7 @@ export default function PlannerPage() {
     isLoading,
     addTask,
     updateTask,
+    correctActualMinutes,
     setTaskCompletion,
     removeTask,
     moveTask,
@@ -426,6 +427,7 @@ export default function PlannerPage() {
           if (!open) setSelectedTaskId(null)
         }}
         onUpdate={(id, changes) => void updateTask(id, changes)}
+        onCorrectActualMinutes={correctActualMinutes}
         onMoveDay={(id, destDateKey) => void moveTask(id, destDateKey, columns.get(destDateKey)?.length ?? 0)}
         onDelete={(id) => {
           void removeTask(id)

@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -240,5 +241,29 @@ class TaskIntegrationTest {
         Task saved = taskRepository.findById(taskId).orElseThrow();
         assertThat(saved.isCompleted()).isTrue();
         assertThat(saved.getActualMinutes()).isEqualTo(15);
+    }
+
+    @Test
+    void updateTask_ShouldLeaveActualMinutesAlone_EvenIfAnOlderClientSendsThem() {
+        Task task = createTaskInDb("Timed", TestAuthenticationConfig.TEST_USER_ID);
+        task.recordTimerCheckpoint(25);
+        taskRepository.save(task);
+
+        // A raw body: tabs opened before this field was removed still send their cached total.
+        Map<String, Object> staleEdit = Map.of(
+                "title", "Renamed",
+                "scheduledDate", FIXED_DATE.toString(),
+                "completed", false,
+                "sortOrder", 0,
+                "archived", false,
+                "actualMinutes", 10
+        );
+        ResponseEntity<TaskResponseDTO> response = restTemplate.exchange(
+                "/api/tasks/" + task.getId(), HttpMethod.PUT, new HttpEntity<>(staleEdit), TaskResponseDTO.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Task saved = taskRepository.findById(task.getId()).orElseThrow();
+        assertThat(saved.getTitle()).isEqualTo("Renamed");
+        assertThat(saved.getActualMinutes()).isEqualTo(25);
     }
 }

@@ -9,6 +9,7 @@ import {
   deleteTask as apiDeleteTask,
   getTasksForDateRange as apiGetTasksForDateRange,
   reorderTasks as apiReorderTasks,
+  updateActualMinutes as apiUpdateActualMinutes,
   updateCompletion as apiUpdateCompletion,
   updateSubtask as apiUpdateSubtask,
   updateTask as apiUpdateTask,
@@ -36,7 +37,7 @@ function useHasMounted(): boolean {
   return useSyncExternalStore(subscribeNoop, () => true, () => false);
 }
 
-function toRequestDTO(task: TaskResponseDTO): TaskRequestDTO {
+function toRequestDTO(task: TaskResponseDTO): Parameters<typeof apiUpdateTask>[1] {
   return {
     title: task.title,
     description: task.description,
@@ -56,7 +57,7 @@ function toRequestDTO(task: TaskResponseDTO): TaskRequestDTO {
 /** Builds the PUT payload for a task update from the pre-mutation snapshot plus the requested
  * changes. Pulled out of updateTaskMutation's `mutationFn` so the merge itself is testable
  * without a query cache or a mutation lifecycle. */
-export function mergeTaskChanges(existing: TaskResponseDTO, changes: Partial<TaskRequestDTO>): TaskRequestDTO {
+export function mergeTaskChanges(existing: TaskResponseDTO, changes: Partial<TaskRequestDTO>) {
   return { ...toRequestDTO(existing), ...changes };
 }
 
@@ -209,7 +210,7 @@ export default function useTasksForWeek(
     queryKey,
     {
       mutationFn: (vars) => apiCreateTask(vars.request, getToken),
-      updater: (current, vars) => [...current, { ...vars.request, id: vars.tempId, subtasks: [] }],
+      updater: (current, vars) => [...current, { ...vars.request, id: vars.tempId, actualMinutes: 0, subtasks: [] }],
       fallbackMessage: "Unable to add task.",
       onSuccess: (created, vars) => {
         queryClient.setQueryData<TaskResponseDTO[]>(queryKey, (current = []) =>
@@ -241,7 +242,6 @@ export default function useTasksForWeek(
       completed: false,
       sortOrder: maxSortOrder + 1,
       plannedMinutes: details?.plannedMinutes ?? null,
-      actualMinutes: 0,
       category: details?.category ?? null,
       archived: false,
       priority: details?.priority ?? "NORMAL",
@@ -274,6 +274,22 @@ export default function useTasksForWeek(
     const existing = queryClient.getQueryData<TaskResponseDTO[]>(queryKey)?.find((t) => t.id === id);
     if (!existing) return;
     updateTaskMutation.mutate({ id, changes });
+  };
+
+  // Its own request rather than part of updateTask, so that no other Task edit can overwrite
+  // time tracked since this page last loaded the Task.
+  const correctActualMinutesMutation = useTaskMutation<{ id: number; minutes: number }, TaskResponseDTO>(
+    queryClient,
+    queryKey,
+    {
+      mutationFn: (vars) => apiUpdateActualMinutes(vars.id, vars.minutes, getToken),
+      updater: (current, vars) => current.map((t) => (t.id === vars.id ? { ...t, actualMinutes: vars.minutes } : t)),
+      fallbackMessage: "Unable to save tracked time.",
+    }
+  );
+
+  const correctActualMinutes = (id: number, minutes: number) => {
+    correctActualMinutesMutation.mutate({ id, minutes });
   };
 
   // Sets a task's completion and cascades it to all of its subtasks in a single atomic
@@ -480,6 +496,7 @@ export default function useTasksForWeek(
     isLoading,
     addTask,
     updateTask,
+    correctActualMinutes,
     setTaskCompletion,
     removeTask,
     moveTask,

@@ -38,7 +38,6 @@ class TaskMapperTest {
         requestDTO.setCompleted(false);
         requestDTO.setSortOrder(2);
         requestDTO.setPlannedMinutes(60);
-        requestDTO.setActualMinutes(15);
         requestDTO.setCategory("planning");
         requestDTO.setArchived(false);
         requestDTO.setPriority(TaskPriority.HIGH);
@@ -56,7 +55,7 @@ class TaskMapperTest {
         assertThat(entity.isCompleted()).isFalse();
         assertThat(entity.getSortOrder()).isEqualTo(2);
         assertThat(entity.getPlannedMinutes()).isEqualTo(60);
-        assertThat(entity.getActualMinutes()).isEqualTo(15);
+        assertThat(entity.getActualMinutes()).isZero();
         assertThat(entity.getCategory()).isEqualTo("planning");
         assertThat(entity.isArchived()).isFalse();
         assertThat(entity.getPriority()).isEqualTo(TaskPriority.HIGH);
@@ -128,13 +127,13 @@ class TaskMapperTest {
         existingEntity.setScheduledDate(FIXED_DATE);
         existingEntity.setPriority(TaskPriority.LOW);
         existingEntity.setUserId(TEST_USER_ID);
+        existingEntity.recordTimerCheckpoint(20);
 
         TaskRequestDTO requestDTO = new TaskRequestDTO();
         requestDTO.setTitle("New title");
         requestDTO.setScheduledDate(FIXED_DATE.plusDays(1));
         requestDTO.setCompleted(true);
         requestDTO.setSortOrder(5);
-        requestDTO.setActualMinutes(20);
         requestDTO.setPriority(TaskPriority.URGENT);
 
         mapper.updateEntityFromDTO(existingEntity, requestDTO);
@@ -145,7 +144,7 @@ class TaskMapperTest {
         assertThat(existingEntity.getScheduledDate()).isEqualTo(FIXED_DATE.plusDays(1));
         assertThat(existingEntity.isCompleted()).isTrue();
         assertThat(existingEntity.getSortOrder()).isEqualTo(5);
-        assertThat(existingEntity.getActualMinutes()).isEqualTo(20);
+        assertThat(existingEntity.getActualMinutes()).isEqualTo(20); // tracked time should not change
         assertThat(existingEntity.getPriority()).isEqualTo(TaskPriority.URGENT);
     }
 

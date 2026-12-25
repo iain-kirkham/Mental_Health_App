@@ -110,8 +110,8 @@ public class TaskController {
     }
 
     /**
-     * Updates only a task's tracked time, used by the global task stopwatch on pause/stop
-     * so it never clobbers other fields that may have changed concurrently.
+     * Updates only a task's tracked time, used by the timer and by hand corrections
+     * to the total, so it never clobbers other fields that may have changed concurrently.
      *
      * @param id the ID of the task to update
      * @param requestDTO the new actualMinutes value

@@ -7,8 +7,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * DTO for updating only a task's tracked time, used by the global task stopwatch so a
- * pause/stop persist can never clobber other fields (e.g. completed) that changed
+ * DTO for updating only a task's tracked time, used by the timer and by hand corrections to
+ * the total, so that saving it can never clobber other fields (e.g. completed) that changed
  * concurrently elsewhere.
  */
 @Data

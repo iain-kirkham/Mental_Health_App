@@ -145,9 +145,10 @@ public class Task {
      * Sets the tracked total to a stopwatch or focus run's elapsed total, sent as a
      * checkpoint by the client during (or at the end of) that run. Recorded as history
      * separately, via a {@link TaskTimeEntry} with source {@code STOPWATCH} or
-     * {@code FOCUS}; those entries never touch this total directly.
+     * {@code FOCUS}; those entries never touch this total directly. A correction made by hand
+     * to the total itself is saved the same way.
      *
-     * @param totalMinutes the run's elapsed total in minutes; must not be negative.
+     * @param totalMinutes the new total in minutes; must not be negative.
      */
     public void recordTimerCheckpoint(int totalMinutes) {
         this.actualMinutes = totalMinutes;

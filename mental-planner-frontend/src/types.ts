@@ -15,7 +15,6 @@ export interface TaskRequestDTO {
     completed: boolean;
     sortOrder: number;
     plannedMinutes: number | null;
-    actualMinutes: number;
     category: string | null;
     archived: boolean;
     priority: TaskPriority;
@@ -23,6 +22,7 @@ export interface TaskRequestDTO {
 
 export interface TaskResponseDTO extends TaskRequestDTO {
     id: number;
+    actualMinutes: number;
     subtasks: SubtaskResponseDTO[];
 }
 

@@ -12,11 +12,12 @@ const task: TaskResponseDTO = {
   priority: "NORMAL", subtasks: [],
 };
 
-function renderModal() {
+function renderModal(onCorrectActualMinutes: (id: number, minutes: number) => void = () => {}) {
   const noop = () => {};
   render(
     <TaskDetailModal
       task={task} open onOpenChange={noop} onUpdate={noop} onMoveDay={noop} onDelete={noop} onToggleComplete={noop}
+      onCorrectActualMinutes={onCorrectActualMinutes}
       onAddSubtask={noop} onToggleSubtask={noop} onDeleteSubtask={noop} onUpdateSubtask={noop}
     />
   );
@@ -39,6 +40,15 @@ it("offers Stop while this Task's Stopwatch run is running or paused", () => {
 
   fireEvent.click(stopButton()!);
   expect(stopButton()).toBeNull();
+});
+
+it("corrects the Actual minutes when the total is edited by hand", () => {
+  const onCorrect = vi.fn();
+  renderModal(onCorrect);
+  fireEvent.click(screen.getAllByRole("button", { name: "0:00" })[0]); // Actual comes before Planned
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "45" } });
+  fireEvent.keyDown(screen.getByRole("spinbutton"), { key: "Enter" });
+  expect(onCorrect).toHaveBeenCalledWith(1, 45);
 });
 
 it("doesn't offer Stop during a Focus session", () => {

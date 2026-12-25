@@ -33,12 +33,12 @@ interface TaskDetailModalProps {
       description?: string | null
       category?: string | null
       plannedMinutes?: number | null
-      actualMinutes?: number
       priority?: TaskPriority
       startTime?: string | null
       endTime?: string | null
     }
   ) => void
+  onCorrectActualMinutes: (id: number, minutes: number) => void
   onMoveDay: (id: number, destDateKey: string) => void
   onDelete: (id: number) => void
   onToggleComplete: (id: number, completed: boolean) => void
@@ -319,6 +319,7 @@ function TimeHistoryPanel({ taskId }: { taskId: number }) {
 function TaskDetailForm({
   task,
   onUpdate,
+  onCorrectActualMinutes,
   onMoveDay,
   onDelete,
   onToggleComplete,
@@ -546,7 +547,7 @@ function TaskDetailForm({
           <DurationField
             label="Actual"
             minutes={task.actualMinutes}
-            onSave={(minutes) => onUpdate(task.id, { actualMinutes: minutes })}
+            onSave={(minutes) => onCorrectActualMinutes(task.id, minutes)}
             liveDisplay={liveActualSeconds !== null ? formatLiveTime(liveActualSeconds) : null}
           />
           <DurationField

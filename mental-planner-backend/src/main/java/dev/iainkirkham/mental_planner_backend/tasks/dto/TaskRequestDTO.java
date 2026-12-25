@@ -12,7 +12,8 @@ import java.time.LocalDate;
 
 /**
  * DTO for incoming task requests (create/update).
- * Excludes id and userId which are managed by the server.
+ * Excludes id and userId which are managed by the server, and actualMinutes, which has its own
+ * request ({@link ActualMinutesRequestDTO}) so that editing a task can't overwrite tracked time.
  */
 @Data
 @NoArgsConstructor
@@ -36,8 +37,6 @@ public class TaskRequestDTO {
     private int sortOrder;
 
     private Integer plannedMinutes;
-
-    private int actualMinutes;
 
     private String category;
 

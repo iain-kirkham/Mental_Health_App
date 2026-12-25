@@ -79,7 +79,7 @@ public class TaskMapper {
 
     /**
      * Updates an existing entity with data from a request DTO.
-     * Does not modify id or userId.
+     * Does not modify id, userId or actualMinutes.
      *
      * @param entity the existing entity to update
      * @param dto the request DTO with new data
@@ -97,7 +97,6 @@ public class TaskMapper {
         entity.setCompleted(dto.isCompleted());
         entity.setSortOrder(dto.getSortOrder());
         entity.setPlannedMinutes(dto.getPlannedMinutes());
-        entity.recordTimerCheckpoint(dto.getActualMinutes());
         entity.setCategory(dto.getCategory());
         entity.setArchived(dto.isArchived());
         entity.setPriority(dto.getPriority());
