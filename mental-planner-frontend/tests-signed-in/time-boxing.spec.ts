@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { addTask, openTask, openToday, savedTask } from './planner';
 
 async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
+  await from.scrollIntoViewIfNeeded(); // the mouse can't reach what is off screen
   const box = (await from.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
