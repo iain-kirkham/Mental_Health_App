@@ -1,25 +1,19 @@
-import { createElement } from "react";
-import { dehydrate, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import useTasksForWeek from "./useTasksForWeek";
-import * as api from "@/lib/tasks-api";
+import { dehydrate } from "@tanstack/react-query";
+import { act, cleanup, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DAY, openPlanner, task } from "@/tasks/testHarness";
 import type { TaskResponseDTO } from "@/types";
 
-vi.mock("@/lib/tasks-api");
+vi.mock("@/lib/tasks-api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/tasks-api")>();
+  const mocked = Object.fromEntries(Object.keys(original).map((name) => [name, vi.fn()]));
+  return { ...mocked, HttpError: original.HttpError, canRetryLater: original.canRetryLater };
+});
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
-
-const DAY = "2026-12-24";
-const getToken = async () => "token";
-
-function task(overrides: Partial<TaskResponseDTO> & { id: number }): TaskResponseDTO {
-  return {
-    title: `Task ${overrides.id}`, description: null, scheduledDate: DAY, startTime: null, endTime: null,
-    completed: false, sortOrder: 0, plannedMinutes: null, actualMinutes: 0, category: null, archived: false,
-    priority: "NORMAL", subtasks: [], ...overrides,
-  };
-}
+vi.mock("@clerk/nextjs", () => {
+  const auth = { getToken: async () => "token", userId: "user_1" };
+  return { useAuth: () => auth };
+});
 
 /** A reply the test sends when it is ready. */
 function heldReply<T>() {
@@ -32,25 +26,14 @@ function heldReply<T>() {
   return { promise, reply, fail };
 }
 
-/** Renders the hook over a server holding these Tasks; later loads never answer unless the test says so. */
-async function setup(serverTasks: TaskResponseDTO[]) {
-  vi.mocked(api.getTasksForDateRange).mockResolvedValueOnce(serverTasks).mockReturnValue(new Promise(() => {}));
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const { result } = renderHook(() => useTasksForWeek("2026-12-21", "2026-12-27", getToken), {
-    wrapper: ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children),
-  });
-  await waitFor(() => expect(result.current.tasks).toHaveLength(serverTasks.length));
-  const titles = () => [...result.current.tasks].sort((a, b) => a.sortOrder - b.sortOrder).map((t) => t.title);
-  return { result, queryClient, titles };
-}
-
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
 
 describe("a Task the server hasn't confirmed yet", () => {
   it("is shown, but its temporary id is never part of the saved cache", async () => {
+    const { api, result, queryClient, titles } = await openPlanner([]);
     const created = heldReply<TaskResponseDTO>();
-    vi.mocked(api.createTask).mockReturnValue(created.promise);
-    const { result, queryClient, titles } = await setup([]);
+    api.createTask.mockReturnValue(created.promise);
 
     act(() => result.current.addTask(DAY, "New"));
     await waitFor(() => expect(titles()).toEqual(["New"]));
@@ -62,11 +45,11 @@ describe("a Task the server hasn't confirmed yet", () => {
   });
 
   it("can be edited, and the edit is sent with the real id", async () => {
+    const { api, result, titles } = await openPlanner([]);
     const created = heldReply<TaskResponseDTO>();
     const updated = heldReply<TaskResponseDTO>();
-    vi.mocked(api.createTask).mockReturnValue(created.promise);
-    vi.mocked(api.updateTask).mockReturnValue(updated.promise);
-    const { result, titles } = await setup([]);
+    api.createTask.mockReturnValue(created.promise);
+    api.updateTask.mockReturnValue(updated.promise);
 
     act(() => result.current.addTask(DAY, "New"));
     await waitFor(() => expect(titles()).toEqual(["New"]));
@@ -75,14 +58,14 @@ describe("a Task the server hasn't confirmed yet", () => {
 
     await act(async () => created.reply(task({ id: 7, title: "New" })));
     await waitFor(() => expect(api.updateTask).toHaveBeenCalled());
-    expect(vi.mocked(api.updateTask).mock.calls[0][0]).toBe(7);
+    expect(api.updateTask.mock.calls[0][0]).toBe(7);
     expect(titles()).toEqual(["Renamed"]);
   });
 
   it("disappears with a single message if it can't be added, along with edits to it", async () => {
+    const { api, result, titles } = await openPlanner([]);
     const created = heldReply<TaskResponseDTO>();
-    vi.mocked(api.createTask).mockReturnValue(created.promise);
-    const { result, titles } = await setup([]);
+    api.createTask.mockReturnValue(created.promise);
 
     act(() => result.current.addTask(DAY, "New"));
     await waitFor(() => expect(titles()).toEqual(["New"]));
@@ -92,15 +75,16 @@ describe("a Task the server hasn't confirmed yet", () => {
     await waitFor(() => expect(titles()).toEqual([]));
     await act(async () => {});
     expect(api.updateTask).not.toHaveBeenCalled();
+    const { toast } = await import("sonner");
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("a change that fails", () => {
   it("is undone on its own, keeping other changes", async () => {
+    const { api, result, titles } = await openPlanner([task({ id: 1, sortOrder: 0 }), task({ id: 2, sortOrder: 1 })]);
     const first = heldReply<TaskResponseDTO>();
-    vi.mocked(api.updateTask).mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
-    const { result, titles } = await setup([task({ id: 1, sortOrder: 0 }), task({ id: 2, sortOrder: 1 })]);
+    api.updateTask.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
 
     act(() => result.current.updateTask(1, { title: "Fails" }));
     act(() => result.current.updateTask(2, { title: "Kept" }));
@@ -111,26 +95,26 @@ describe("a change that fails", () => {
   });
 
   it("is not sent along with the next change to the same Task", async () => {
+    const { api, result } = await openPlanner([task({ id: 1 })]);
     const first = heldReply<TaskResponseDTO>();
-    vi.mocked(api.updateTask).mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
-    const { result } = await setup([task({ id: 1 })]);
+    api.updateTask.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
 
     act(() => result.current.updateTask(1, { title: "Fails" }));
     act(() => result.current.updateTask(1, { category: "kept" }));
     await act(async () => first.fail(new Error("nope")));
 
     await waitFor(() => expect(api.updateTask).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(api.updateTask).mock.calls[1][1]).toMatchObject({ title: "Task 1", category: "kept" });
+    expect(api.updateTask.mock.calls[1][1]).toMatchObject({ title: "Task 1", category: "kept" });
   });
 });
 
 it("keeps showing an unsaved change when Tasks are reloaded", async () => {
-  vi.mocked(api.updateTask).mockReturnValue(new Promise(() => {}));
-  const { result, queryClient, titles } = await setup([task({ id: 1 })]);
+  const { api, result, queryClient, titles } = await openPlanner([task({ id: 1 })]);
+  api.updateTask.mockReturnValue(new Promise(() => {}));
   act(() => result.current.updateTask(1, { title: "Unsaved" }));
   await waitFor(() => expect(titles()).toEqual(["Unsaved"]));
 
-  vi.mocked(api.getTasksForDateRange).mockResolvedValue([task({ id: 1, plannedMinutes: 30 })]);
+  api.getTasksForDateRange.mockResolvedValue([task({ id: 1, plannedMinutes: 30 })]);
   await act(() => queryClient.invalidateQueries({ queryKey: ["tasks"] }));
 
   await waitFor(() => expect(result.current.tasks[0].plannedMinutes).toBe(30));
@@ -151,21 +135,128 @@ describe("moving a Task", () => {
     { name: "past the end", id: 1, day: "2026-12-25", index: 99, expected: [4, 1] },
     { name: "before the start", id: 1, day: "2026-12-25", index: -5, expected: [1, 4] },
   ])("$name shows and sends the new order", async ({ id, day, index, expected }) => {
-    vi.mocked(api.updateTask).mockImplementation(async (taskId, changes) => task({ id: taskId, ...changes }));
-    vi.mocked(api.reorderTasks).mockReturnValue(new Promise(() => {}));
-    const { result } = await setup(week);
+    const { api, result } = await openPlanner(week);
+    api.updateTask.mockImplementation(async (taskId, changes) => task({ id: taskId, ...changes }));
+    api.reorderTasks.mockReturnValue(new Promise(() => {}));
 
     act(() => result.current.moveTask(id, day, index));
 
     await waitFor(() => expect(column(result.current.tasks, day)).toEqual(expected));
     await waitFor(() => expect(api.reorderTasks).toHaveBeenCalled());
-    expect(vi.mocked(api.reorderTasks).mock.calls[0][0]).toEqual(expected.map((taskId, sortOrder) => ({ id: taskId, sortOrder })));
-    expect(vi.mocked(api.updateTask).mock.calls.map((call) => call[1].scheduledDate)).toEqual(day === DAY ? [] : [day]);
+    expect(api.reorderTasks.mock.calls[0][0]).toEqual(expected.map((taskId, sortOrder) => ({ id: taskId, sortOrder })));
+    expect(api.updateTask.mock.calls.map((call) => call[1].scheduledDate)).toEqual(day === DAY ? [] : [day]);
   });
 
   it("ignores a Task that isn't there", async () => {
-    const { result } = await setup(week);
+    const { api, result } = await openPlanner(week);
     act(() => result.current.moveTask(999, DAY, 0));
     expect(api.reorderTasks).not.toHaveBeenCalled();
+  });
+});
+
+describe("changes that couldn't be sent before the page was closed", () => {
+  const offline = new TypeError("Failed to fetch");
+
+  it("are shown and saved the next time it is opened", async () => {
+    const before = await openPlanner([]);
+    before.api.createTask.mockRejectedValue(offline);
+    before.api.getTasksForDate.mockRejectedValue(offline);
+    act(() => before.result.current.addTask(DAY, "Made offline"));
+    act(() => before.result.current.updateTask(before.result.current.tasks[0].id, { title: "Renamed offline" }));
+    await waitFor(() => expect(before.api.createTask).toHaveBeenCalled());
+    before.close();
+
+    const lookup = heldReply<TaskResponseDTO[]>();
+    const { api, result, titles } = await openPlanner([], (api) => {
+      api.getTasksForDate.mockReturnValue(lookup.promise);
+      api.createTask.mockResolvedValue(task({ id: 7, title: "Made offline" }));
+      api.updateTask.mockImplementation(async (id, changes) => task({ id, ...changes }));
+    });
+    const { changeQueue } = await import("@/tasks/changeQueue");
+    expect(titles()).toEqual(["Renamed offline"]);
+    await act(async () => lookup.reply([]));
+
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalled());
+    expect(api.updateTask.mock.calls[0][0]).toBe(7);
+    await waitFor(() => expect(changeQueue.pending()).toEqual([]));
+    expect(result.current.tasks).toMatchObject([{ id: 7, title: "Renamed offline" }]);
+  });
+
+  it("don't add a Task twice if it had arrived and only the reply was lost", async () => {
+    const before = await openPlanner([]);
+    before.api.createTask.mockRejectedValue(offline);
+    before.api.getTasksForDate.mockRejectedValue(offline);
+    act(() => before.result.current.addTask(DAY, "Arrived"));
+    await waitFor(() => expect(before.api.createTask).toHaveBeenCalled());
+    await act(async () => {});
+    before.close();
+
+    const { api, result } = await openPlanner([], (api) =>
+      api.getTasksForDate.mockResolvedValue([task({ id: 6, title: "Other" }), task({ id: 7, title: "Arrived" })])
+    );
+
+    await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toEqual([7]));
+    expect(api.createTask).toHaveBeenCalledTimes(1); // only the first page's attempt
+  });
+});
+
+it("doesn't undo what another device changed while a change was waiting", async () => {
+  const { api, result } = await openPlanner([task({ id: 1, category: "old" })]);
+  api.getTaskById.mockResolvedValue(task({ id: 1, category: "changed elsewhere" }));
+  api.updateTask.mockReturnValue(new Promise(() => {}));
+  act(() => result.current.updateTask(1, { title: "Mine" }));
+  await waitFor(() => expect(api.updateTask).toHaveBeenCalled());
+  expect(api.updateTask.mock.calls[0][1]).toMatchObject({ title: "Mine", category: "changed elsewhere" });
+});
+
+describe("Actual minutes", () => {
+  it("are corrected without sending the rest of the Task", async () => {
+    const { api, result } = await openPlanner([task({ id: 1, actualMinutes: 10 })]);
+    api.updateActualMinutes.mockReturnValue(new Promise(() => {}));
+    act(() => result.current.correctActualMinutes(1, 45));
+    expect(result.current.tasks[0].actualMinutes).toBe(45);
+    await waitFor(() => expect(api.updateActualMinutes).toHaveBeenCalledWith(1, 45, expect.any(Function)));
+    expect(api.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("go back to the old total if the correction is refused", async () => {
+    const { api, result } = await openPlanner([task({ id: 1, actualMinutes: 10 })]);
+    api.updateActualMinutes.mockRejectedValue(new Error("nope"));
+    act(() => result.current.correctActualMinutes(1, 45));
+    await waitFor(() => expect(result.current.tasks[0].actualMinutes).toBe(10));
+  });
+});
+
+describe("the timer", () => {
+  it("is told when a Task is completed, but not when it is reopened", async () => {
+    const { result, timer } = await openPlanner([task({ id: 1 })]);
+    const taskCompleted = vi.spyOn(timer, "taskCompleted");
+    act(() => result.current.setTaskCompletion(1, false));
+    expect(taskCompleted).not.toHaveBeenCalled();
+    act(() => result.current.setTaskCompletion(1, true));
+    expect(taskCompleted).toHaveBeenCalledWith(1);
+  });
+
+  it("is told about a delete only once it succeeds", async () => {
+    const { api, result, timer, titles } = await openPlanner([task({ id: 1 })]);
+    const taskDeleted = vi.spyOn(timer, "taskDeleted");
+    api.deleteTask.mockRejectedValueOnce(new Error("nope")).mockResolvedValueOnce();
+    act(() => result.current.removeTask(1));
+    await waitFor(() => expect(titles()).toEqual(["Task 1"]));
+    expect(taskDeleted).not.toHaveBeenCalled();
+
+    act(() => result.current.removeTask(1));
+    await waitFor(() => expect(taskDeleted).toHaveBeenCalledWith(1, expect.any(Number)));
+  });
+
+  it("keeps timing a Task when its temporary id is replaced", async () => {
+    const { api, result, timer } = await openPlanner([]);
+    const { useTimerState } = await import("@/timer/timer");
+    const created = heldReply<TaskResponseDTO>();
+    api.createTask.mockReturnValue(created.promise);
+    act(() => result.current.addTask(DAY, "New"));
+    act(() => timer.startStopwatch(result.current.tasks[0].id));
+    await act(async () => created.reply(task({ id: 7, title: "New" })));
+    await waitFor(() => expect(useTimerState.getState().run?.taskId).toBe(7));
   });
 });

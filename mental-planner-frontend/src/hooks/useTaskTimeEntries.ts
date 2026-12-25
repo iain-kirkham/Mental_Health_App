@@ -59,7 +59,7 @@ export default function useTaskTimeEntries(taskId: number | null) {
       void queryClient.invalidateQueries({ queryKey });
       // A manual entry also bumps the task's actualMinutes on the server - invalidate the
       // task lists so the modal's total (read from the task, not from this query) catches up.
-      taskCache(queryClient).refresh();
+      void taskCache(queryClient).refresh();
     },
     onError: (error) => {
       toast.error(toFriendlyMessage(error, "Unable to save time entry."));
@@ -87,7 +87,7 @@ export default function useTaskTimeEntries(taskId: number | null) {
     mutationFn: (entryId: number) => apiDeleteTimeEntry(entryId, getToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
-      taskCache(queryClient).refresh();
+      void taskCache(queryClient).refresh();
     },
     onError: (error) => {
       toast.error(toFriendlyMessage(error, "Unable to delete time entry."));

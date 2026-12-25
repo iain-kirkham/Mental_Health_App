@@ -46,6 +46,11 @@ export async function savedTask(page: Page, id: number) {
   return (await get<TaskResponseDTO>(page, `/api/tasks/${id}`))!;
 }
 
+export async function savedTasksToday(page: Page) {
+  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA')); // YYYY-MM-DD
+  return (await get<TaskResponseDTO[]>(page, `/api/tasks?date=${today}`)) ?? [];
+}
+
 export async function savedEntries(page: Page) {
   return (await get<TaskTimeEntryResponseDTO[]>(page, '/api/time-entries?from=1970-01-01&to=2999-12-31')) ?? [];
 }

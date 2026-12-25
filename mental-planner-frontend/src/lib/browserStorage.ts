@@ -45,3 +45,16 @@ export function readJson<T>(key: string): T | null {
     return null;
   }
 }
+
+const localQueues = new Map<string, Promise<void>>();
+
+/** Runs `job` once every earlier job with this lock has finished, across all tabs where the
+ * browser supports it (Web Locks needs a secure context) and within this tab otherwise. */
+export function withLock(name: string, job: () => Promise<void>): Promise<void> {
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    return navigator.locks.request(name, job) as Promise<void>;
+  }
+  const next = (localQueues.get(name) ?? Promise.resolve()).then(job);
+  localQueues.set(name, next.catch(() => {}));
+  return next;
+}

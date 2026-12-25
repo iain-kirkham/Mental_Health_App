@@ -1,25 +1,13 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getTasksForDateRange } from "@/lib/tasks-api";
 import { toFriendlyMessage } from "@/lib/connectivity";
-import { NeverAddedError, TASK_CHANGES, taskCache } from "@/tasks/taskCache";
-import { orderAfterMove, type TaskChange } from "@/tasks/taskChanges";
+import { changeQueue } from "@/tasks/changeQueue";
+import { taskCache } from "@/tasks/taskCache";
+import { orderAfterMove } from "@/tasks/taskChanges";
 import { timer } from "@/timer/timer";
 import type { SubtaskRequestDTO, TaskPriority, TaskRequestDTO, TaskResponseDTO } from "@/types";
-
-const FAILURE_MESSAGES: Record<TaskChange["type"], string> = {
-  addTask: "Unable to add task.",
-  editTask: "Unable to update task.",
-  correctActualMinutes: "Unable to save tracked time.",
-  setCompletion: "Unable to update task.",
-  moveTask: "Unable to move task.",
-  archiveTask: "Unable to archive task.",
-  deleteTask: "Unable to delete task.",
-  addSubtask: "Unable to add subtask.",
-  editSubtask: "Unable to update subtask.",
-  deleteSubtask: "Unable to delete subtask.",
-};
 
 function subscribeNoop() {
   return () => {};
@@ -66,40 +54,26 @@ export default function useTasksForWeek(
     toast.error(toFriendlyMessage(query.error, "Unable to load tasks."));
   }, [query.isError, query.error]);
 
-  const pending = useMutationState({
-    filters: { mutationKey: TASK_CHANGES, status: "pending" },
-    select: (mutation) => mutation.state.variables,
-  });
+  const pending = useSyncExternalStore(
+    changeQueue.subscribe,
+    changeQueue.pending,
+    changeQueue.pendingOnServerRender
+  );
   const tasks = useMemo(
-    () => cache.withPending(query.data ?? [], startDate, endDate),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- withPending reads the changes in `pending`
+    () => cache.withPending(query.data ?? [], pending, startDate, endDate),
     [cache, query.data, pending, startDate, endDate]
   );
 
-  const { mutate: change } = useMutation({
-    mutationKey: TASK_CHANGES,
-    // Sharing a scope makes changes save one at a time, in the order they were made.
-    scope: { id: TASK_CHANGES[0] },
-    mutationFn: (taskChange: TaskChange) => cache.save(taskChange, getToken),
-    onSuccess: (_result, saved) => {
-      // Only once it has really gone: a failed delete should leave the Task's Run alone.
-      if (saved.type === "deleteTask") timer.taskDeleted(cache.resolve(saved.id), saved.deletedAt);
-    },
-    onError: (error, failed) => {
-      if (error instanceof NeverAddedError) return;
-      toast.error(toFriendlyMessage(error, FAILURE_MESSAGES[failed.type]));
-    },
-    onSettled: () => cache.refresh(),
-  });
-
   /** The Tasks as of now, rather than as of the last render. */
-  const currentTasks = () =>
-    cache.withPending(queryClient.getQueryData<TaskResponseDTO[]>(queryKey) ?? [], startDate, endDate);
+  const currentTasks = () => {
+    const confirmed = queryClient.getQueryData<TaskResponseDTO[]>(queryKey) ?? [];
+    return cache.withPending(confirmed, changeQueue.pending(), startDate, endDate);
+  };
 
   /** Finds a Task by its id, or by the temporary id it had before it was saved. */
   const findTask = useCallback(
-    (id: number | null) => (id === null ? null : tasks.find((task) => task.id === cache.resolve(id)) ?? null),
-    [cache, tasks]
+    (id: number | null) => (id === null ? null : tasks.find((task) => task.id === changeQueue.resolve(id)) ?? null),
+    [tasks]
   );
 
   const addTask = (
@@ -114,9 +88,9 @@ export default function useTasksForWeek(
       .filter((task) => task.scheduledDate === dateKey)
       .reduce((max, task) => Math.max(max, task.sortOrder), -1);
 
-    change({
+    changeQueue.add({
       type: "addTask",
-      tempId: cache.newTempId(),
+      tempId: changeQueue.newTempId(),
       request: {
         title: trimmed,
         description: details?.description ?? null,
@@ -134,24 +108,24 @@ export default function useTasksForWeek(
   };
 
   const setTaskCompletion = (id: number, completed: boolean) => {
-    if (completed) timer.taskCompleted(cache.resolve(id));
-    change({ type: "setCompletion", id, completed });
+    if (completed) timer.taskCompleted(changeQueue.resolve(id));
+    changeQueue.add({ type: "setCompletion", id, completed });
   };
 
   const moveTask = (id: number, dateKey: string, index: number) => {
     const current = currentTasks();
-    const taskId = cache.resolve(id);
+    const taskId = changeQueue.resolve(id);
     if (!current.some((task) => task.id === taskId)) return;
-    change({ type: "moveTask", id: taskId, dateKey, order: orderAfterMove(current, taskId, dateKey, index) });
+    changeQueue.add({ type: "moveTask", id: taskId, dateKey, order: orderAfterMove(current, taskId, dateKey, index) });
   };
 
   const addSubtask = (taskId: number, title: string) => {
     const trimmed = title.trim();
-    const parent = currentTasks().find((task) => task.id === cache.resolve(taskId));
+    const parent = currentTasks().find((task) => task.id === changeQueue.resolve(taskId));
     if (!trimmed || !parent) return;
 
     const request = { title: trimmed, completed: false, sortOrder: parent.subtasks.length, plannedMinutes: null };
-    change({ type: "addSubtask", taskId, tempId: cache.newTempId(), request });
+    changeQueue.add({ type: "addSubtask", taskId, tempId: changeQueue.newTempId(), request });
   };
 
   return {
@@ -159,15 +133,15 @@ export default function useTasksForWeek(
     isLoading,
     findTask,
     addTask,
-    updateTask: (id: number, changes: Partial<TaskRequestDTO>) => change({ type: "editTask", id, changes }),
-    correctActualMinutes: (id: number, minutes: number) => change({ type: "correctActualMinutes", id, minutes }),
+    updateTask: (id: number, changes: Partial<TaskRequestDTO>) => changeQueue.add({ type: "editTask", id, changes }),
+    correctActualMinutes: (id: number, minutes: number) => changeQueue.add({ type: "correctActualMinutes", id, minutes }),
     setTaskCompletion,
-    removeTask: (id: number) => change({ type: "deleteTask", id, deletedAt: Date.now() }),
+    removeTask: (id: number) => changeQueue.add({ type: "deleteTask", id, deletedAt: Date.now() }),
     moveTask,
-    archiveTask: (id: number) => change({ type: "archiveTask", id }),
+    archiveTask: (id: number) => changeQueue.add({ type: "archiveTask", id }),
     addSubtask,
     updateSubtaskItem: (taskId: number, id: number, changes: Partial<SubtaskRequestDTO>) =>
-      change({ type: "editSubtask", taskId, id, changes }),
-    removeSubtaskItem: (taskId: number, id: number) => change({ type: "deleteSubtask", taskId, id }),
+      changeQueue.add({ type: "editSubtask", taskId, id, changes }),
+    removeSubtaskItem: (taskId: number, id: number) => changeQueue.add({ type: "deleteSubtask", taskId, id }),
   };
 }

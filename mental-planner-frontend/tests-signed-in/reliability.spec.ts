@@ -1,6 +1,6 @@
 import { expect, test } from '../tests/fixtures';
 import { API_URL } from './environment';
-import { addTask, openTask, openToday, savedEntries, savedTask } from './planner';
+import { addTask, openTask, openToday, savedEntries, savedTask, savedTasksToday } from './planner';
 
 test('time tracked while the server is unreachable is saved after the page is reopened', async ({ page }) => {
   await openToday(page);
@@ -95,4 +95,44 @@ test('a Task can be edited, and another tab opened, before the server has confir
 
   await otherPage.reload();
   await expect(otherPage.getByText('Renamed early', { exact: true }).last()).toBeVisible();
+});
+
+test('Task changes and time tracked while the server is unreachable survive closing the page', async ({ page, context }) => {
+  await openToday(page);
+  const existing = await addTask(page, 'Known to the server');
+  await context.route(`${API_URL}/**`, (route) => route.abort());
+
+  await page.getByRole('button', { name: 'Add task' }).click();
+  await page.getByRole('dialog').getByLabel('Task title').fill('Added offline');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click();
+  const added = await openTask(page, 'Added offline');
+  await added.getByRole('button', { name: 'Start timer' }).click();
+  await page.clock.fastForward('08:00');
+  await added.getByRole('button', { name: 'Stop timer' }).click();
+  await page.keyboard.press('Escape');
+  await expect(added).toBeHidden();
+  const known = await openTask(page, 'Known to the server');
+  await known.getByLabel('Task title').fill('Renamed offline');
+  await known.getByLabel('Task title').blur();
+  await expect(page.getByText('Renamed offline', { exact: true }).last()).toBeVisible();
+  await page.close();
+
+  // Two tabs reopen, still offline, then the connection comes back for both.
+  const tabs = [await context.newPage(), await context.newPage()];
+  for (const tab of tabs) {
+    await openToday(tab);
+    await expect(tab.getByText('Added offline', { exact: true })).toHaveCount(1);
+    await expect(tab.getByText('Renamed offline', { exact: true })).toHaveCount(1);
+  }
+  await context.unroute(`${API_URL}/**`);
+  for (const tab of tabs) await tab.clock.runFor(15_000);
+
+  const [tab] = tabs;
+  const unsaved = () =>
+    tab.evaluate(() => Object.keys(localStorage).filter((key) => /^task-(change|timer-pending)-v1:/.test(key)).length);
+  await expect.poll(unsaved, { timeout: 30_000 }).toBe(0);
+  expect((await savedTask(tab, existing)).title).toBe('Renamed offline');
+  const newTasks = (await savedTasksToday(tab)).filter((task) => task.title === 'Added offline');
+  expect(newTasks).toEqual([expect.objectContaining({ actualMinutes: 8 })]);
+  expect((await savedEntries(tab)).filter((entry) => entry.taskId === newTasks[0].id)).toHaveLength(1);
 });

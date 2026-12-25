@@ -6,10 +6,10 @@ let probeTimer: ReturnType<typeof setInterval> | null = null
 
 /** Raw fetch()-level failures (connection refused, DNS failure, offline) throw a browser
  * TypeError with wording like "Failed to fetch" or "NetworkError when attempting to fetch
- * resource." - distinct from the friendly `new Error(message)` thrown for HTTP-level errors
+ * resource." (or "Load failed" in Safari) - distinct from the friendly `new Error(message)` thrown for HTTP-level errors
  * elsewhere in the API layer. */
 export function isNetworkError(error: unknown): boolean {
-  return error instanceof TypeError && /fetch|network/i.test(error.message)
+  return error instanceof TypeError && /fetch|network|load failed/i.test(error.message)
 }
 
 function stopProbing() {
