@@ -6,8 +6,6 @@ import { cn } from "@/lib/utils";
 type Props = {
   submitStatus: 'idle' | 'success' | 'error';
   errorMessage?: string;
-  showAlert?: boolean;
-  alertMessage?: string;
   /** Copy for the success banner. */
   successMessage?: string;
   /** Fallback copy when the error carries no message of its own. */
@@ -21,10 +19,8 @@ type Props = {
 export default function StatusAlerts({
   submitStatus,
   errorMessage,
-  showAlert,
-  alertMessage,
   successMessage = 'Saved.',
-  errorFallback = 'Failed to save session. Please try again.',
+  errorFallback = 'Failed to save. Please try again.',
   errorAction,
   className = 'mb-3',
 }: Props) {
@@ -46,12 +42,6 @@ export default function StatusAlerts({
             </div>
             {errorAction && <div className="flex-shrink-0">{errorAction}</div>}
           </div>
-        </Alert>
-      )}
-
-      {showAlert && (
-        <Alert className={cn(className, 'bg-chart-3/10 border-chart-3/40 animate-in slide-in-from-top duration-500')}>
-          <AlertDescription className="text-chart-3 font-semibold text-center">{alertMessage ?? "Time's up - nice work."}</AlertDescription>
         </Alert>
       )}
     </>

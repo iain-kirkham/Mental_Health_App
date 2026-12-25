@@ -1,33 +1,59 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import MoodOption from "@/components/mood/MoodOption";
+import { toFriendlyMessage } from "@/lib/connectivity";
 import { getScoreEmoji, ENERGY_RATING_OPTIONS } from "@/lib/focus-format";
+import { updateTimeEntryReflection } from "@/lib/tasks-api";
+import { timer, type CompletedFocusSession } from "@/timer/timer";
 import type { EnergyRating } from "@/types";
 
-interface SessionSummaryModalProps {
-    score: number;
-    notes: string;
-    energyRating: EnergyRating | null;
-    onScoreChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    onNotesChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
-    onEnergyRatingChange: (rating: EnergyRating | null) => void;
-    onCancel: () => void;
-    onSave: () => void;
-    isSubmitting?: boolean;
+/**
+ * Asks how each completed Focus session went, and adds the answer to the entry the timer logged for
+ * it. Mounted once at the app root, so it asks whichever page is open. Sessions that complete while
+ * the form is open wait their turn.
+ */
+export function FocusReflection() {
+    const [waiting, setWaiting] = useState<CompletedFocusSession[]>([]);
+
+    useEffect(() => timer.onFocusSessionCompleted((session) => setWaiting((all) => [...all, session])), []);
+
+    const session = waiting[0];
+    if (!session) return null;
+    return <ReflectionForm key={session.runKey} session={session} onDone={() => setWaiting((all) => all.slice(1))} />;
 }
 
-export function SessionSummaryModal({
-                                        score,
-                                        notes,
-                                        energyRating,
-                                        onScoreChange,
-                                        onNotesChange,
-                                        onEnergyRatingChange,
-                                        onCancel,
-                                        onSave,
-                                        isSubmitting = false,
-                                    }: SessionSummaryModalProps) {
+function ReflectionForm({ session, onDone }: { session: CompletedFocusSession; onDone: () => void }) {
+    const { getToken } = useAuth();
+    const queryClient = useQueryClient();
+    const [score, setScore] = useState(3);
+    const [notes, setNotes] = useState("");
+    const [energyRating, setEnergyRating] = useState<EnergyRating | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Not a mutation: those wait while offline, and the user should get the form back instead.
+    const save = async () => {
+        setIsSubmitting(true);
+        try {
+            const entryId = await session.savedEntryId();
+            if (entryId === null) {
+                throw new Error("Your session isn't saved yet, so this can't be added to it. Try again once you're online and signed in.");
+            }
+            await updateTimeEntryReflection(entryId, { score, notes: notes.trim() || null, energyRating }, getToken);
+            void queryClient.invalidateQueries({ queryKey: ["task-time-entries"] });
+            toast.success("Session saved.");
+            onDone();
+        } catch (error) {
+            toast.error(toFriendlyMessage(error, "An unexpected error occurred. Please try again."));
+            setIsSubmitting(false);
+        }
+    };
+
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
             <div className="bg-card rounded-lg p-8 max-w-md w-full shadow-lg border border-border animate-in zoom-in duration-200">
@@ -48,7 +74,7 @@ export function SessionSummaryModal({
                                 min={1}
                                 max={5}
                                 value={score}
-                                onChange={onScoreChange}
+                                onChange={(e) => setScore(Number(e.target.value))}
                                 className="w-20 text-center text-lg font-semibold h-11"
                                 disabled={isSubmitting}
                                 aria-label="Session score"
@@ -70,7 +96,7 @@ export function SessionSummaryModal({
                                     icon={option.icon}
                                     colorClass={option.colorClass}
                                     selected={energyRating === option.value}
-                                    onSelect={(v) => onEnergyRatingChange(energyRating === v ? null : v)}
+                                    onSelect={(v) => setEnergyRating(energyRating === v ? null : v)}
                                     disabled={isSubmitting}
                                     ariaLabel={option.ariaLabel}
                                 />
@@ -84,7 +110,7 @@ export function SessionSummaryModal({
                         </label>
                         <textarea
                             value={notes}
-                            onChange={onNotesChange}
+                            onChange={(e) => setNotes(e.target.value)}
                             rows={4}
                             placeholder="What helped you focus? Any distractions?"
                             className="w-full rounded-md border border-input bg-transparent p-3 text-sm text-foreground disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors resize-none"
@@ -97,14 +123,14 @@ export function SessionSummaryModal({
                 <div className="flex gap-3 mt-8">
                     <Button
                         variant="outline"
-                        onClick={onCancel}
+                        onClick={onDone}
                         disabled={isSubmitting}
                         className="flex-1 h-11 font-medium"
                     >
                         Cancel
                     </Button>
                     <Button
-                        onClick={onSave}
+                        onClick={save}
                         disabled={isSubmitting}
                         className="flex-1 h-11 font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                     >

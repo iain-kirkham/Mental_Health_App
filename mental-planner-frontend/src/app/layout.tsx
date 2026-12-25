@@ -9,8 +9,7 @@ import {
 
 import { Navbar } from '@/components/Navbar'
 import { ThemeProvider } from '@/components/theme-provider'
-import { FocusReflectionProvider } from '@/contexts/FocusReflectionContext'
-import { GlobalFocusReflectionModal } from '@/components/GlobalFocusReflectionModal'
+import { FocusReflection } from '@/components/focus/FocusReflection'
 import { TaskStoreBridge } from '@/components/TaskStoreBridge'
 import { TimerStoreBridge } from '@/components/TimerStoreBridge'
 import { QueryProvider } from '@/components/QueryProvider'
@@ -44,13 +43,11 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <ClerkProvider>
             <QueryProvider>
-              <FocusReflectionProvider>
-                <TaskStoreBridge />
-                <TimerStoreBridge />
-                <Navbar />
-                {children}
-                <GlobalFocusReflectionModal />
-              </FocusReflectionProvider>
+              <TaskStoreBridge />
+              <TimerStoreBridge />
+              <Navbar />
+              {children}
+              <FocusReflection />
             </QueryProvider>
           </ClerkProvider>
         </ThemeProvider>

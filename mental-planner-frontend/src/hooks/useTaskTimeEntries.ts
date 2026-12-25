@@ -5,23 +5,15 @@ import {
   deleteTimeEntry as apiDeleteTimeEntry,
   getTaskTimeEntries as apiGetTaskTimeEntries,
   logTimeEntry as apiLogTimeEntry,
-  updateTimeEntryReflection as apiUpdateTimeEntryReflection,
 } from "@/lib/tasks-api";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import { taskCache } from "@/tasks/taskCache";
-import type { EnergyRating, TaskTimeEntryRequestDTO, TimeEntryReflectionRequestDTO } from "@/types";
+import type { TaskTimeEntryRequestDTO } from "@/types";
 
 export type ManualTimeEntryInput = {
   entryDate: string;
   minutes: number;
   notes: string | null;
-};
-
-export type ReflectionInput = {
-  entryId: number;
-  score: number | null;
-  notes: string | null;
-  energyRating: EnergyRating | null;
 };
 
 /**
@@ -66,23 +58,6 @@ export default function useTaskTimeEntries(taskId: number | null) {
     },
   });
 
-  const updateReflection = useMutation({
-    mutationFn: (input: ReflectionInput) => {
-      const requestDTO: TimeEntryReflectionRequestDTO = {
-        score: input.score,
-        notes: input.notes,
-        energyRating: input.energyRating,
-      };
-      return apiUpdateTimeEntryReflection(input.entryId, requestDTO, getToken);
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey });
-    },
-    onError: (error) => {
-      toast.error(toFriendlyMessage(error, "Unable to save session reflection."));
-    },
-  });
-
   const deleteEntry = useMutation({
     mutationFn: (entryId: number) => apiDeleteTimeEntry(entryId, getToken),
     onSuccess: () => {
@@ -99,7 +74,6 @@ export default function useTaskTimeEntries(taskId: number | null) {
     isLoading: query.isLoading,
     addManualEntry: addManualEntry.mutate,
     isAddingManualEntry: addManualEntry.isPending,
-    updateReflection: updateReflection.mutate,
     deleteEntry: deleteEntry.mutate,
     isDeletingEntryId: deleteEntry.isPending ? deleteEntry.variables ?? null : null,
   };

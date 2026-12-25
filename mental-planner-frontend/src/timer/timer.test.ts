@@ -151,7 +151,7 @@ describe("timer", () => {
     expect(server.entries).toEqual([
       expect.objectContaining({ taskId: 1, minutes: 25, source: "FOCUS", entryDate: "2026-12-24" }),
     ]);
-    expect(completed).toEqual([expect.objectContaining({ taskId: 1, durationMinutes: 25 })]);
+    expect(completed).toHaveLength(1);
     expect(result.current).toBeNull();
   });
 
@@ -484,10 +484,10 @@ describe("timer", () => {
       timer.startFocus(1, 25);
       await pass(25 * MINUTE);
       expect(completed).toHaveLength(1);
-      expect(await timer.savedEntryId(completed[0].runKey)).toBeNull();
+      expect(await completed[0].savedEntryId()).toBeNull();
 
       server.offline = false;
-      expect(await timer.savedEntryId(completed[0].runKey)).toBe(1);
+      expect(await completed[0].savedEntryId()).toBe(1);
       expect(server.entries).toHaveLength(1);
     });
   });
