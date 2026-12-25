@@ -52,6 +52,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Only the default branch saves its downloads otherwise, and this never runs there.
+          cache-read-only: false
       - run: ./gradlew test
 
   browser:
@@ -89,12 +92,16 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Only the default branch saves its downloads otherwise, and this never runs there.
+          cache-read-only: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # No traces or reports are uploaded: this repository is public, and they hold the test
       # user's session.
       - name: Signed-out tests
+        id: signed-out
         run: pnpm exec playwright test --project=chromium --reporter=list,github
       - name: Signed-in tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.signed-out.outcome != 'skipped' }}
         run: pnpm run test:e2e:signed-in --reporter=list,github
