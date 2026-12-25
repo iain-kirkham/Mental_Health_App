@@ -1,151 +1,171 @@
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  computeReorderedColumn,
-  mergeSubtaskChanges,
-  mergeTaskChanges,
-  useTaskMutation,
-} from "./useTasksForWeek";
-import type { SubtaskResponseDTO, TaskResponseDTO } from "@/types";
+import { dehydrate, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import useTasksForWeek from "./useTasksForWeek";
+import * as api from "@/lib/tasks-api";
+import type { TaskResponseDTO } from "@/types";
+
+vi.mock("@/lib/tasks-api");
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
+const DAY = "2026-12-24";
+const getToken = async () => "token";
 
 function task(overrides: Partial<TaskResponseDTO> & { id: number }): TaskResponseDTO {
   return {
-    title: `Task ${overrides.id}`,
-    description: null,
-    scheduledDate: "2026-08-18",
-    startTime: null,
-    endTime: null,
-    completed: false,
-    sortOrder: 0,
-    plannedMinutes: null,
-    actualMinutes: 0,
-    category: null,
-    archived: false,
-    priority: "NORMAL",
-    subtasks: [],
-    ...overrides,
+    title: `Task ${overrides.id}`, description: null, scheduledDate: DAY, startTime: null, endTime: null,
+    completed: false, sortOrder: 0, plannedMinutes: null, actualMinutes: 0, category: null, archived: false,
+    priority: "NORMAL", subtasks: [], ...overrides,
   };
 }
 
-describe("computeReorderedColumn", () => {
-  it("reorders within the same day column", () => {
-    const current = [
-      task({ id: 1, scheduledDate: "day1", sortOrder: 0 }),
-      task({ id: 2, scheduledDate: "day1", sortOrder: 1 }),
-      task({ id: 3, scheduledDate: "day1", sortOrder: 2 }),
-    ];
+/** A reply the test sends when it is ready. */
+function heldReply<T>() {
+  let reply!: (value: T) => void;
+  let fail!: (error: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    reply = resolve;
+    fail = reject;
+  });
+  return { promise, reply, fail };
+}
 
-    const result = computeReorderedColumn(current, { taskId: 3, destDateKey: "day1", destIndex: 0 });
+/** Renders the hook over a server holding these Tasks; later loads never answer unless the test says so. */
+async function setup(serverTasks: TaskResponseDTO[]) {
+  vi.mocked(api.getTasksForDateRange).mockResolvedValueOnce(serverTasks).mockReturnValue(new Promise(() => {}));
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const { result } = renderHook(() => useTasksForWeek("2026-12-21", "2026-12-27", getToken), {
+    wrapper: ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children),
+  });
+  await waitFor(() => expect(result.current.tasks).toHaveLength(serverTasks.length));
+  const titles = () => [...result.current.tasks].sort((a, b) => a.sortOrder - b.sortOrder).map((t) => t.title);
+  return { result, queryClient, titles };
+}
 
-    expect(result.map((t) => t.id)).toEqual([3, 1, 2]);
+beforeEach(() => vi.resetAllMocks());
+
+describe("a Task the server hasn't confirmed yet", () => {
+  it("is shown, but its temporary id is never part of the saved cache", async () => {
+    const created = heldReply<TaskResponseDTO>();
+    vi.mocked(api.createTask).mockReturnValue(created.promise);
+    const { result, queryClient, titles } = await setup([]);
+
+    act(() => result.current.addTask(DAY, "New"));
+    await waitFor(() => expect(titles()).toEqual(["New"]));
+    expect(JSON.stringify(dehydrate(queryClient).queries)).not.toContain("New");
+
+    await act(async () => created.reply(task({ id: 7, title: "New" })));
+    await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toEqual([7]));
+    expect(JSON.stringify(dehydrate(queryClient).queries)).toContain('"id":7');
   });
 
-  it("moves a task into a different day column at the given index", () => {
-    const current = [
-      task({ id: 1, scheduledDate: "day1", sortOrder: 0 }),
-      task({ id: 2, scheduledDate: "day2", sortOrder: 0 }),
-      task({ id: 3, scheduledDate: "day2", sortOrder: 1 }),
-    ];
+  it("can be edited, and the edit is sent with the real id", async () => {
+    const created = heldReply<TaskResponseDTO>();
+    const updated = heldReply<TaskResponseDTO>();
+    vi.mocked(api.createTask).mockReturnValue(created.promise);
+    vi.mocked(api.updateTask).mockReturnValue(updated.promise);
+    const { result, titles } = await setup([]);
 
-    const result = computeReorderedColumn(current, { taskId: 1, destDateKey: "day2", destIndex: 1 });
+    act(() => result.current.addTask(DAY, "New"));
+    await waitFor(() => expect(titles()).toEqual(["New"]));
+    act(() => result.current.updateTask(result.current.tasks[0].id, { title: "Renamed" }));
+    await waitFor(() => expect(titles()).toEqual(["Renamed"]));
 
-    expect(result.map((t) => t.id)).toEqual([2, 1, 3]);
-    expect(result.find((t) => t.id === 1)?.scheduledDate).toBe("day2");
+    await act(async () => created.reply(task({ id: 7, title: "New" })));
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalled());
+    expect(vi.mocked(api.updateTask).mock.calls[0][0]).toBe(7);
+    expect(titles()).toEqual(["Renamed"]);
   });
 
-  it("clamps destIndex above the column length to the end", () => {
-    const current = [
-      task({ id: 1, scheduledDate: "day1", sortOrder: 0 }),
-      task({ id: 2, scheduledDate: "day2", sortOrder: 0 }),
-    ];
+  it("disappears with a single message if it can't be added, along with edits to it", async () => {
+    const created = heldReply<TaskResponseDTO>();
+    vi.mocked(api.createTask).mockReturnValue(created.promise);
+    const { result, titles } = await setup([]);
 
-    const result = computeReorderedColumn(current, { taskId: 1, destDateKey: "day2", destIndex: 99 });
+    act(() => result.current.addTask(DAY, "New"));
+    await waitFor(() => expect(titles()).toEqual(["New"]));
+    act(() => result.current.updateTask(result.current.tasks[0].id, { title: "Renamed" }));
+    await act(async () => created.fail(new Error("nope")));
 
-    expect(result.map((t) => t.id)).toEqual([2, 1]);
-  });
-
-  it("clamps a negative destIndex to the start", () => {
-    const current = [
-      task({ id: 1, scheduledDate: "day1", sortOrder: 0 }),
-      task({ id: 2, scheduledDate: "day2", sortOrder: 0 }),
-    ];
-
-    const result = computeReorderedColumn(current, { taskId: 1, destDateKey: "day2", destIndex: -5 });
-
-    expect(result.map((t) => t.id)).toEqual([1, 2]);
-  });
-
-  it("returns an empty array when the task no longer exists", () => {
-    const current = [task({ id: 1, scheduledDate: "day1", sortOrder: 0 })];
-
-    const result = computeReorderedColumn(current, { taskId: 999, destDateKey: "day1", destIndex: 0 });
-
-    expect(result).toEqual([]);
-  });
-});
-
-describe("mergeTaskChanges", () => {
-  it("layers changes on top of the existing task's fields", () => {
-    const existing = task({ id: 1, title: "Original", priority: "LOW", plannedMinutes: 30 });
-
-    const merged = mergeTaskChanges(existing, { title: "Updated" });
-
-    expect(merged.title).toBe("Updated");
-    expect(merged.priority).toBe("LOW");
-    expect(merged.plannedMinutes).toBe(30);
-  });
-});
-
-describe("mergeSubtaskChanges", () => {
-  function subtask(overrides: Partial<SubtaskResponseDTO> & { id: number }): SubtaskResponseDTO {
-    return { taskId: 1, title: `Subtask ${overrides.id}`, completed: false, sortOrder: 0, plannedMinutes: null, ...overrides };
-  }
-
-  it("layers changes on top of the existing subtask's fields", () => {
-    const existing = subtask({ id: 1, title: "Original", sortOrder: 2 });
-
-    const merged = mergeSubtaskChanges(existing, { completed: true });
-
-    expect(merged.completed).toBe(true);
-    expect(merged.title).toBe("Original");
-    expect(merged.sortOrder).toBe(2);
+    await waitFor(() => expect(titles()).toEqual([]));
+    await act(async () => {});
+    expect(api.updateTask).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("useTaskMutation snapshot timing", () => {
-  it("binds the snapshot from the cache as it was before the optimistic patch, not after", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
-    const queryKey = ["tasks", "test"] as const;
-    queryClient.setQueryData<TaskResponseDTO[]>(queryKey, [task({ id: 1, title: "before" })]);
+describe("a change that fails", () => {
+  it("is undone on its own, keeping other changes", async () => {
+    const first = heldReply<TaskResponseDTO>();
+    vi.mocked(api.updateTask).mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+    const { result, titles } = await setup([task({ id: 1, sortOrder: 0 }), task({ id: 2, sortOrder: 1 })]);
 
-    const receivedSnapshots: Array<string | undefined> = [];
+    act(() => result.current.updateTask(1, { title: "Fails" }));
+    act(() => result.current.updateTask(2, { title: "Kept" }));
+    await waitFor(() => expect(titles()).toEqual(["Fails", "Kept"]));
 
-    const { result } = renderHook(
-      () =>
-        useTaskMutation<{ id: number; title: string }, void, string | undefined>(queryClient, queryKey, {
-          snapshot: (current, vars) => current?.find((t) => t.id === vars.id)?.title,
-          mutationFn: async (_vars, snapshot) => {
-            receivedSnapshots.push(snapshot);
-          },
-          updater: (current, vars) => current.map((t) => (t.id === vars.id ? { ...t, title: vars.title } : t)),
-          fallbackMessage: "boom",
-        }),
-      {
-        wrapper: ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children),
-      }
-    );
+    await act(async () => first.fail(new Error("nope")));
+    await waitFor(() => expect(titles()).toEqual(["Task 1", "Kept"]));
+  });
 
-    result.current.mutate({ id: 1, title: "after" });
+  it("is not sent along with the next change to the same Task", async () => {
+    const first = heldReply<TaskResponseDTO>();
+    vi.mocked(api.updateTask).mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+    const { result } = await setup([task({ id: 1 })]);
 
-    // The optimistic patch has already landed by the time mutationFn runs...
-    await waitFor(() => expect(queryClient.getQueryData<TaskResponseDTO[]>(queryKey)?.[0].title).toBe("after"));
-    await waitFor(() => expect(receivedSnapshots).toHaveLength(1));
+    act(() => result.current.updateTask(1, { title: "Fails" }));
+    act(() => result.current.updateTask(1, { category: "kept" }));
+    await act(async () => first.fail(new Error("nope")));
 
-    // ...but the snapshot bound at `.mutate()` call time still reflects pre-patch state.
-    expect(receivedSnapshots[0]).toBe("before");
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.updateTask).mock.calls[1][1]).toMatchObject({ title: "Task 1", category: "kept" });
+  });
+});
+
+it("keeps showing an unsaved change when Tasks are reloaded", async () => {
+  vi.mocked(api.updateTask).mockReturnValue(new Promise(() => {}));
+  const { result, queryClient, titles } = await setup([task({ id: 1 })]);
+  act(() => result.current.updateTask(1, { title: "Unsaved" }));
+  await waitFor(() => expect(titles()).toEqual(["Unsaved"]));
+
+  vi.mocked(api.getTasksForDateRange).mockResolvedValue([task({ id: 1, plannedMinutes: 30 })]);
+  await act(() => queryClient.invalidateQueries({ queryKey: ["tasks"] }));
+
+  await waitFor(() => expect(result.current.tasks[0].plannedMinutes).toBe(30));
+  expect(titles()).toEqual(["Unsaved"]);
+});
+
+describe("moving a Task", () => {
+  const week = [
+    task({ id: 1, sortOrder: 0 }), task({ id: 2, sortOrder: 1 }), task({ id: 3, sortOrder: 2 }),
+    task({ id: 4, sortOrder: 0, scheduledDate: "2026-12-25" }),
+  ];
+  const column = (tasks: TaskResponseDTO[], day: string) =>
+    tasks.filter((t) => t.scheduledDate === day).sort((a, b) => a.sortOrder - b.sortOrder).map((t) => t.id);
+
+  it.each([
+    { name: "within its day", id: 3, day: DAY, index: 0, expected: [3, 1, 2] },
+    { name: "to another day", id: 1, day: "2026-12-25", index: 1, expected: [4, 1] },
+    { name: "past the end", id: 1, day: "2026-12-25", index: 99, expected: [4, 1] },
+    { name: "before the start", id: 1, day: "2026-12-25", index: -5, expected: [1, 4] },
+  ])("$name shows and sends the new order", async ({ id, day, index, expected }) => {
+    vi.mocked(api.updateTask).mockImplementation(async (taskId, changes) => task({ id: taskId, ...changes }));
+    vi.mocked(api.reorderTasks).mockReturnValue(new Promise(() => {}));
+    const { result } = await setup(week);
+
+    act(() => result.current.moveTask(id, day, index));
+
+    await waitFor(() => expect(column(result.current.tasks, day)).toEqual(expected));
+    await waitFor(() => expect(api.reorderTasks).toHaveBeenCalled());
+    expect(vi.mocked(api.reorderTasks).mock.calls[0][0]).toEqual(expected.map((taskId, sortOrder) => ({ id: taskId, sortOrder })));
+    expect(vi.mocked(api.updateTask).mock.calls.map((call) => call[1].scheduledDate)).toEqual(day === DAY ? [] : [day]);
+  });
+
+  it("ignores a Task that isn't there", async () => {
+    const { result } = await setup(week);
+    act(() => result.current.moveTask(999, DAY, 0));
+    expect(api.reorderTasks).not.toHaveBeenCalled();
   });
 });

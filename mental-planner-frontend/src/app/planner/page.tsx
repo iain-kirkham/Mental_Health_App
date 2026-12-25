@@ -66,6 +66,7 @@ export default function PlannerPage() {
   const {
     tasks,
     isLoading,
+    findTask,
     addTask,
     updateTask,
     correctActualMinutes,
@@ -89,10 +90,10 @@ export default function PlannerPage() {
 
   const [activeTask, setActiveTask] = useState<TaskResponseDTO | null>(null)
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
-  const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null
+  const selectedTask = findTask(selectedTaskId)
   const [addTaskDateKey, setAddTaskDateKey] = useState<string | null>(null)
   const [focusTaskId, setFocusTaskId] = useState<number | null>(null)
-  const focusTask = tasks.find((task) => task.id === focusTaskId) ?? null
+  const focusTask = findTask(focusTaskId)
   const [executionModeOpen, setExecutionModeOpen] = useState(false)
   const [executionInitialTaskId, setExecutionInitialTaskId] = useState<number | null>(null)
   const [draggingTimelineTask, setDraggingTimelineTask] = useState<TaskResponseDTO | null>(null)
