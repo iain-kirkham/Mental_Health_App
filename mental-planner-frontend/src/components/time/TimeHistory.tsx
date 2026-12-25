@@ -99,23 +99,25 @@ function EntryRow({ entry }: { entry: TaskTimeEntryResponseDTO }) {
               {describe(entry)}
               {entry.startedAt && `, from ${format(new Date(entry.startedAt), 'HH:mm')}`}
             </p>
+            {(entry.score != null || energy) && (
+              <div className="mt-1.5 flex items-center gap-2">
+                {entry.score != null && (
+                  <span className="text-xl" role="img" aria-label={`Score ${entry.score} out of 5`}>
+                    {getScoreEmoji(entry.score)}
+                  </span>
+                )}
+                {energy && (
+                  <Badge variant="outline" className={energy.badgeClass}>
+                    {energy.icon} {energy.label}
+                  </Badge>
+                )}
+              </div>
+            )}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {entry.score != null && (
-            <span className="text-xl" role="img" aria-label={`Score ${entry.score} out of 5`}>
-              {getScoreEmoji(entry.score)}
-            </span>
-          )}
-          {energy && (
-            <Badge variant="outline" className={energy.badgeClass}>
-              {energy.icon} {energy.label}
-            </Badge>
-          )}
-          <Button variant="outline" size="sm" onClick={() => deleteEntry(entry.id)} disabled={deletingId !== null}>
-            {deletingId !== null ? 'Deleting...' : 'Delete'}
-          </Button>
-        </div>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => deleteEntry(entry.id)} disabled={deletingId !== null}>
+          {deletingId !== null ? 'Deleting...' : 'Delete'}
+        </Button>
       </div>
       {entry.notes && <p className="whitespace-pre-wrap text-sm text-foreground">{entry.notes}</p>}
     </li>
