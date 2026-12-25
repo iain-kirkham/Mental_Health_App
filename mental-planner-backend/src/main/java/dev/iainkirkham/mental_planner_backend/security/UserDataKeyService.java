@@ -68,13 +68,26 @@ public class UserDataKeyService {
     }
 
     private SecretKey unwrap(String wrappedDek) {
-        byte[] rawKey = encryptionService.decryptToBytes(wrappedDek, masterKeyProvider.getMasterKey());
+        byte[] rawKey = decryptWrappedKey(wrappedDek);
         try {
             // toKey()/SecretKeySpec clones rawKey internally, so zeroing our copy afterward
             // doesn't affect the returned key - see EncryptionService.generateKey().
             return encryptionService.toKey(rawKey);
         } finally {
             Arrays.fill(rawKey, (byte) 0);
+        }
+    }
+
+    /**
+     * Falls back to the previous master key, so users aren't locked out during a rotation
+     * before {@link MasterKeyRotationRunner} has reached their key.
+     */
+    private byte[] decryptWrappedKey(String wrappedDek) {
+        try {
+            return encryptionService.decryptToBytes(wrappedDek, masterKeyProvider.getMasterKey());
+        } catch (EncryptionException e) {
+            SecretKey previousKey = masterKeyProvider.getPreviousMasterKey().orElseThrow(() -> e);
+            return encryptionService.decryptToBytes(wrappedDek, previousKey);
         }
     }
 }

@@ -124,6 +124,19 @@ Two real implications:
 
 Minor operational note: rotating the KEK means changing a Config Var, which restarts every dyno at once — acceptable at this scale, just not invisible.
 
+## Replacing the master key
+
+Only the wrapped data keys in `user_encryption_keys` depend on the master key, so replacing it doesn't touch any encrypted field.
+
+1. Generate a new key and store it in a password manager, next to the old one. **Never remove the old key from Heroku before step 4.**
+2. In a single `heroku config:set`, set `APP_MASTER_KEY` to the new key and `APP_MASTER_KEY_PREVIOUS` to the old one. Setting them together matters: with only the new key, existing data can't be read. `config:set` prints the values, so discard its output.
+3. The restart re-wraps every data key (`MasterKeyRotationRunner`). Until that finishes, keys under either master key can be read.
+4. Look for `Master key rotation complete ... unreadable=0` in the logs, then unset `APP_MASTER_KEY_PREVIOUS`. If the log says `INCOMPLETE`, leave both set.
+
+To undo a rotation, repeat it with the two keys swapped.
+
+Limits: the data keys themselves don't change, so someone holding both the old master key and an old copy of the database can still read that copy. Database backups from before the rotation also still need the old master key, so keep it in the password manager for as long as those backups matter.
+
 ## Summary of what this plan guarantees vs doesn't
 
 - ✅ A Heroku Postgres admin, a stolen backup, or a leaked read-only DB credential sees only ciphertext.
