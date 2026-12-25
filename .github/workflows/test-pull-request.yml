@@ -1,0 +1,100 @@
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mental-planner-frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: mental-planner-frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: mental-planner-frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Types
+        run: pnpm exec tsc --noEmit
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: pnpm run lint
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: pnpm run test:unit
+
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mental-planner-backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew test
+
+  browser:
+    name: Browser
+    # GitHub doesn't give the Clerk keys to pull requests from forks or Dependabot.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mental-planner-frontend
+    env:
+      # Keys of the Clerk development instance, never the production one.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+    steps:
+      - name: Check the Clerk development keys
+        working-directory: .
+        run: |
+          if [[ "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" != pk_test_* || "$CLERK_SECRET_KEY" != sk_test_* ]]; then
+            echo "::error::Set the repository secrets CLERK_TEST_PUBLISHABLE_KEY (pk_test_...) and CLERK_TEST_SECRET_KEY (sk_test_...)."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: mental-planner-frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: mental-planner-frontend/pnpm-lock.yaml
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # No traces or reports are uploaded: this repository is public, and they hold the test
+      # user's session.
+      - name: Signed-out tests
+        run: pnpm exec playwright test --project=chromium --reporter=list,github
+      - name: Signed-in tests
+        if: ${{ !cancelled() }}
+        run: pnpm run test:e2e:signed-in --reporter=list,github

@@ -19,7 +19,7 @@ async function waitForHydration(page: Page) {
  * plus hydration instead. An explicit `waitUntil` is still respected.
  */
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page }, runTest) => {
     const goto = page.goto.bind(page);
     const reload = page.reload.bind(page);
 
@@ -34,7 +34,7 @@ export const test = base.extend({
       return response;
     };
 
-    await use(page);
+    await runTest(page);
   },
 });
 
