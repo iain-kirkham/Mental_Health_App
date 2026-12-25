@@ -8,6 +8,7 @@ import {
   updateTimeEntryReflection as apiUpdateTimeEntryReflection,
 } from "@/lib/tasks-api";
 import { toFriendlyMessage } from "@/lib/connectivity";
+import { taskCache } from "@/tasks/taskCache";
 import type { EnergyRating, TaskTimeEntryRequestDTO, TimeEntryReflectionRequestDTO } from "@/types";
 
 export type ManualTimeEntryInput = {
@@ -58,7 +59,7 @@ export default function useTaskTimeEntries(taskId: number | null) {
       void queryClient.invalidateQueries({ queryKey });
       // A manual entry also bumps the task's actualMinutes on the server - invalidate the
       // task lists so the modal's total (read from the task, not from this query) catches up.
-      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      taskCache(queryClient).refresh();
     },
     onError: (error) => {
       toast.error(toFriendlyMessage(error, "Unable to save time entry."));
@@ -86,7 +87,7 @@ export default function useTaskTimeEntries(taskId: number | null) {
     mutationFn: (entryId: number) => apiDeleteTimeEntry(entryId, getToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
-      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      taskCache(queryClient).refresh();
     },
     onError: (error) => {
       toast.error(toFriendlyMessage(error, "Unable to delete time entry."));

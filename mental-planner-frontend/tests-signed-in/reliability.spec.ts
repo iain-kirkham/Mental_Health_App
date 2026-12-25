@@ -48,10 +48,6 @@ test('two tabs show and control the same Run, and save it once', async ({ page, 
   await openToday(page);
   const id = await addTask(page, 'Shared work');
   const first = await openTask(page, 'Shared work');
-  // A new tab starts from the cached Tasks, which hold a temporary id until the cache catches up.
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('mha-query-cache') ?? ''))
-    .toContain(`"id":${id},"title":"Shared work"`);
   const otherPage = await context.newPage();
   await openToday(otherPage);
   const second = await openTask(otherPage, 'Shared work');
@@ -68,4 +64,35 @@ test('two tabs show and control the same Run, and save it once', async ({ page, 
   await expect
     .poll(async () => (await savedEntries(page)).filter((entry) => entry.taskId === id))
     .toEqual([expect.objectContaining({ source: 'STOPWATCH', minutes: 9 })]);
+});
+
+test('a Task can be edited, and another tab opened, before the server has confirmed it', async ({ page, context }) => {
+  await openToday(page);
+  let confirm = () => {};
+  const held = new Promise<void>((resolve) => (confirm = resolve));
+  await page.route(`${API_URL}/api/tasks`, async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+
+  await page.getByRole('button', { name: 'Add task' }).click();
+  await page.getByRole('dialog').getByLabel('Task title').fill('Not saved yet');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click();
+  const task = await openTask(page, 'Not saved yet');
+  await task.getByLabel('Task title').fill('Renamed early');
+  await task.getByLabel('Task title').blur();
+
+  const otherPage = await context.newPage();
+  await openToday(otherPage);
+  await expect(otherPage.getByText('Not saved yet', { exact: true })).toHaveCount(0);
+
+  const renamed = page.waitForResponse((response) => response.request().method() === 'PUT');
+  confirm();
+  const response = await renamed;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ id: expect.any(Number), title: 'Renamed early' });
+  await expect(task.getByLabel('Task title')).toHaveValue('Renamed early'); // still open on the same Task
+
+  await otherPage.reload();
+  await expect(otherPage.getByText('Renamed early', { exact: true }).last()).toBeVisible();
 });

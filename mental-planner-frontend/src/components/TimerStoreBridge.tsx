@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { getTaskById, getTimeEntriesInRange, HttpError, logTimeEntry, updateActualMinutes } from '@/lib/tasks-api'
 import { TaskGoneError } from '@/timer/runSaves'
 import { timer } from '@/timer/timer'
-import type { TaskResponseDTO } from '@/types'
+import { taskCache } from '@/tasks/taskCache'
 
 async function orTaskGone<T>(request: Promise<T>): Promise<T> {
   try {
@@ -27,11 +27,7 @@ export function TimerStoreBridge() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    // A Task edit finishing around now may have fetched the old total. While one is still in
-    // flight, leave refetching to it, so its optimistic update isn't overwritten.
-    const refreshTasks = () => {
-      if (queryClient.isMutating() === 0) void queryClient.invalidateQueries({ queryKey: ['tasks'] })
-    }
+    const tasks = taskCache(queryClient)
 
     timer.connect({
       userId: userId ?? null,
@@ -39,11 +35,9 @@ export function TimerStoreBridge() {
       setActualMinutes: async (taskId, actualMinutes) => {
         // The dedicated endpoint, not a full task PUT, so this can't clobber other fields.
         const saved = await orTaskGone(updateActualMinutes(taskId, actualMinutes, getToken))
-        // Only the total is patched, for the same reason: other fields may have unsaved edits.
-        queryClient.setQueriesData<TaskResponseDTO[]>({ queryKey: ['tasks'] }, (tasks) =>
-          tasks?.map((task) => (task.id === taskId ? { ...task, actualMinutes: saved.actualMinutes } : task))
-        )
-        refreshTasks()
+        tasks.recordActualMinutes(taskId, saved.actualMinutes)
+        // A reload already under way may have read the old total.
+        tasks.refresh()
       },
       logEntry: async (entry) => {
         const created = await orTaskGone(
@@ -67,7 +61,7 @@ export function TimerStoreBridge() {
           description: "It's kept in this browser and will be saved once you're online and signed in.",
         }),
       savedElsewhere: () => {
-        refreshTasks()
+        tasks.refresh()
         void queryClient.invalidateQueries({ queryKey: ['task-time-entries'] })
       },
     })
