@@ -1,7 +1,6 @@
 'use client'
 
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { addMinutes } from 'date-fns'
 import { Expand, History, ListChecks, Pause, Pencil, Play, Plus, Square, Timer as TimerIcon, Trash2, X, Zap } from 'lucide-react'
 import {
   Dialog,
@@ -20,6 +19,7 @@ import { timer } from '@/timer/timer'
 import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
 import useTaskTimeEntries from '@/hooks/useTaskTimeEntries'
 import { getScoreEmoji } from '@/lib/focus-format'
+import { replan } from '@/lib/time-box'
 import type { SubtaskResponseDTO, TaskPriority, TaskResponseDTO, TaskTimeEntryResponseDTO } from '@/types'
 
 interface TaskDetailModalProps {
@@ -553,16 +553,7 @@ function TaskDetailForm({
           <DurationField
             label="Planned"
             minutes={task.plannedMinutes ?? 0}
-            onSave={(minutes) => {
-              // Already time-boxed on the timeline? Re-estimating here should resize that block
-              // too (keeping startTime fixed), so the grid never silently disagrees with the
-              // planned-time the user just typed in.
-              if (task.startTime) {
-                onUpdate(task.id, { plannedMinutes: minutes, endTime: addMinutes(new Date(task.startTime), minutes).toISOString() })
-              } else {
-                onUpdate(task.id, { plannedMinutes: minutes })
-              }
-            }}
+            onSave={(minutes) => onUpdate(task.id, replan(task, minutes))}
           />
           <Button
             type="button"

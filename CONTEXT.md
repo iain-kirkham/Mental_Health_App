@@ -7,6 +7,10 @@ A task planner and mental-health tracking app: users schedule Tasks onto a daily
 **Task**:
 A user-scheduled unit of work with a title, a scheduled date, and optional planned/actual time. Owns Subtasks and TaskTimeEntries.
 
+**Time box**:
+The start and end a Task is given on the Today timeline. Stretching a time box also changes the Task's planned time, and changing the planned time resizes the box; moving it changes neither its length nor the planned time. A box is never shorter than 15 minutes, even if the planned time is.
+_Avoid_: schedule (a Task is scheduled to a day, with or without a time box)
+
 **TaskTimeEntry**:
 A single logged record of time spent on a Task — one Stopwatch run, one Focus session, or one hand-entered amount. Recorded as history; whether it also changes the Task's Actual minutes depends on its source.
 

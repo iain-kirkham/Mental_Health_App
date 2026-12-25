@@ -6,22 +6,15 @@ import { format, isToday } from 'date-fns'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useChannelColor } from '@/hooks/useChannelColor'
+import { GRID_HOURS, GRID_START_HOUR, HOUR_HEIGHT, layoutOf, offsetOf } from '@/lib/time-box'
 import { makeGridId, makeResizeId } from '@/lib/timeline-drag-ids'
 import type { TaskResponseDTO } from '@/types'
 
-export const GRID_START_HOUR = 6
-export const GRID_END_HOUR = 22
-export const GRID_HOURS = GRID_END_HOUR - GRID_START_HOUR
-export const HOUR_HEIGHT = 64
 export const TIMELINE_DROPPABLE_ID = 'timeline-grid'
 
 function formatHourLabel(hour: number) {
   const h = ((hour + 11) % 12) + 1
   return `${h} ${hour < 12 ? 'AM' : 'PM'}`
-}
-
-function minutesFromGridStart(instant: Date) {
-  return (instant.getHours() - GRID_START_HOUR) * 60 + instant.getMinutes()
 }
 
 interface TimelineGridProps {
@@ -125,13 +118,10 @@ function TimelineBlock({ task, top, height, onOpenDetail, onUnschedule }: Timeli
 }
 
 export default function TimelineGrid({ date, tasks, onOpenDetail, onUnschedule }: TimelineGridProps) {
-  const scheduled = tasks.filter((task) => task.startTime && task.endTime)
   const gridHeight = GRID_HOURS * HOUR_HEIGHT
   const { setNodeRef, isOver } = useDroppable({ id: TIMELINE_DROPPABLE_ID })
 
-  const now = new Date()
-  const nowOffset = isToday(date) ? minutesFromGridStart(now) : null
-  const showNowLine = nowOffset !== null && nowOffset >= 0 && nowOffset <= GRID_HOURS * 60
+  const nowOffset = isToday(date) ? offsetOf(new Date()) : null
 
   return (
     <div className="h-full min-w-0 flex-1 overflow-y-auto rounded-md border border-border bg-card/40">
@@ -148,31 +138,25 @@ export default function TimelineGrid({ date, tasks, onOpenDetail, onUnschedule }
           </div>
         ))}
 
-        {showNowLine && (
+        {nowOffset !== null && (
           <div
             className="absolute inset-x-0 z-10 flex items-center gap-1"
-            style={{ top: (nowOffset! / 60) * HOUR_HEIGHT }}
+            style={{ top: nowOffset }}
           >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" />
             <span className="h-px flex-1 bg-destructive/70" />
           </div>
         )}
 
-        {scheduled.map((task) => {
-          const start = new Date(task.startTime!)
-          const end = new Date(task.endTime!)
-          const startMin = Math.max(0, minutesFromGridStart(start))
-          const endMin = Math.min(GRID_HOURS * 60, minutesFromGridStart(end))
-          if (endMin <= startMin) return null
-          const top = (startMin / 60) * HOUR_HEIGHT
-          const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 22)
+        {tasks.map((task) => {
+          const layout = layoutOf(task)
+          if (!layout) return null
 
           return (
             <TimelineBlock
               key={task.id}
               task={task}
-              top={top}
-              height={height}
+              {...layout}
               onOpenDetail={onOpenDetail}
               onUnschedule={onUnschedule}
             />
