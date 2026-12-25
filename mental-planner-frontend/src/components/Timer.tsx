@@ -74,7 +74,7 @@ export default function Timer() {
                 <Link href="/focus/history">
                     <Button variant="ghost" size="sm">
                         <History className="mr-2 h-4 w-4" />
-                        View session history
+                        View time history
                     </Button>
                 </Link>
             </PageHeader>

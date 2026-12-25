@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import MoodOption from "@/components/mood/MoodOption";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import { getScoreEmoji, ENERGY_RATING_OPTIONS } from "@/lib/focus-format";
-import { updateTimeEntryReflection } from "@/lib/tasks-api";
+import { timeEntryStore } from "@/timeEntries/timeEntries";
 import { timer, type CompletedFocusSession } from "@/timer/timer";
 import type { EnergyRating } from "@/types";
 
@@ -44,8 +44,7 @@ function ReflectionForm({ session, onDone }: { session: CompletedFocusSession; o
             if (entryId === null) {
                 throw new Error("Your session isn't saved yet, so this can't be added to it. Try again once you're online and signed in.");
             }
-            await updateTimeEntryReflection(entryId, { score, notes: notes.trim() || null, energyRating }, getToken);
-            void queryClient.invalidateQueries({ queryKey: ["task-time-entries"] });
+            await timeEntryStore(queryClient, getToken).rate(entryId, { score, notes: notes.trim() || null, energyRating });
             toast.success("Session saved.");
             onDone();
         } catch (error) {

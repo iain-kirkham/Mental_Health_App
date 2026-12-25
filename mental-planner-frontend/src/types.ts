@@ -59,6 +59,8 @@ export interface TaskTimeEntryRequestDTO {
 
 export interface TaskTimeEntryResponseDTO extends TaskTimeEntryRequestDTO {
     id: number;
+    /** The Task's current title; null if the entry has no Task. */
+    taskTitle?: string | null;
 }
 
 export interface TimeEntryReflectionRequestDTO {

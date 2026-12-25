@@ -1,9 +1,9 @@
-import FocusHistoryPage from "@/components/focus/FocusHistoryPage";
+import TimeHistoryPage from "@/components/time/TimeHistoryPage";
 
-export default function FocusHistoryRoute() {
+export default function TimeHistoryRoute() {
     return (
         <div>
-            <FocusHistoryPage />
+            <TimeHistoryPage />
         </div>
     );
 }

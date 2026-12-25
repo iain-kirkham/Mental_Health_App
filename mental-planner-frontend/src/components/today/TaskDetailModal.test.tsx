@@ -4,8 +4,6 @@ import TaskDetailModal from "./TaskDetailModal";
 import { timer } from "@/timer/timer";
 import type { TaskResponseDTO } from "@/types";
 
-vi.mock("@/hooks/useTaskTimeEntries", () => ({ default: () => ({ entries: [], isLoading: false }) }));
-
 const task: TaskResponseDTO = {
   id: 1, title: "Write report", description: null, scheduledDate: "2026-12-24", startTime: null, endTime: null,
   completed: false, sortOrder: 0, plannedMinutes: null, actualMinutes: 0, category: null, archived: false,

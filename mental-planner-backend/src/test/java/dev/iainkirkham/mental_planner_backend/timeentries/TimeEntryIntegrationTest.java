@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * Integration tests for the time-entry API: stopwatch/focus entries are history-only,
@@ -392,8 +393,8 @@ class TimeEntryIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody())
                 .isNotNull()
-                .extracting(TaskTimeEntryResponseDTO::getMinutes)
-                .containsExactlyInAnyOrder(10, 25);
+                .extracting(TaskTimeEntryResponseDTO::getMinutes, TaskTimeEntryResponseDTO::getTaskTitle)
+                .containsExactlyInAnyOrder(tuple(10, "Deep work"), tuple(25, null));
     }
 
     @Test

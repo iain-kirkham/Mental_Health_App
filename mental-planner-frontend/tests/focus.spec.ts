@@ -15,7 +15,7 @@ test.describe('Focus Timer Page', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: /focus timer/i })
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'View session history' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View time history' })).toBeVisible();
   });
 
   test('should display the timer with initial time', async ({ page }) => {

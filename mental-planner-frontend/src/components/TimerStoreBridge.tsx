@@ -4,11 +4,12 @@ import { useEffect } from 'react'
 import { useAuth } from '@clerk/nextjs'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { getTaskById, getTimeEntriesInRange, HttpError, logTimeEntry, updateActualMinutes } from '@/lib/tasks-api'
+import { getTaskById, HttpError, updateActualMinutes } from '@/lib/tasks-api'
 import { TaskGoneError } from '@/timer/runSaves'
 import { timer } from '@/timer/timer'
 import { changeQueue } from '@/tasks/changeQueue'
 import { taskCache } from '@/tasks/taskCache'
+import { timeEntryStore } from '@/timeEntries/timeEntries'
 
 /** The id the backend knows this Task by. Throws if it hasn't been added yet. */
 function savedTaskId(id: number): number {
@@ -37,6 +38,7 @@ export function TimerStoreBridge() {
 
   useEffect(() => {
     const tasks = taskCache(queryClient)
+    const entries = timeEntryStore(queryClient, getToken)
 
     timer.connect({
       userId: userId ?? null,
@@ -50,31 +52,16 @@ export function TimerStoreBridge() {
         // A reload already under way may have read the old total.
         void tasks.refresh()
       },
-      logEntry: async (run) => {
-        const entry = { ...run, taskId: run.taskId === null ? null : savedTaskId(run.taskId) }
-        const created = await orTaskGone(
-          logTimeEntry({ ...entry, notes: null, score: null, energyRating: null }, getToken)
-        )
-        void queryClient.invalidateQueries({ queryKey: ['task-time-entries', entry.taskId] })
-        return created.id
-      },
-      findEntry: async (entry) => {
-        const sameDay = await getTimeEntriesInRange(entry.entryDate, entry.entryDate, getToken)
-        const match = sameDay.find(
-          (other) =>
-            other.source === entry.source &&
-            other.startedAt !== null &&
-            Date.parse(other.startedAt) === Date.parse(entry.startedAt)
-        )
-        return match?.id ?? null
-      },
+      logEntry: (run) =>
+        orTaskGone(entries.logRun({ ...run, taskId: run.taskId === null ? null : savedTaskId(run.taskId) })),
+      findEntry: entries.findRun,
       saveDelayed: () =>
         toast.warning("Your tracked time isn't saved yet", {
           description: "It's kept in this browser and will be saved once you're online and signed in.",
         }),
       savedElsewhere: () => {
         void tasks.refresh()
-        void queryClient.invalidateQueries({ queryKey: ['task-time-entries'] })
+        void entries.refresh()
       },
     })
   }, [getToken, userId, queryClient])

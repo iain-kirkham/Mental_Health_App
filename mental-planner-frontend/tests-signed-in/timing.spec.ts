@@ -62,6 +62,12 @@ test('deleting a Task while it is being timed keeps the time without a Task', as
   await expect
     .poll(async () => (await savedEntries(page)).filter((entry) => !before.includes(entry.id)))
     .toEqual([expect.objectContaining({ source: 'STOPWATCH', minutes: 7, taskId: null })]);
+
+  await page.goto('/focus/history');
+  const run = page.getByRole('listitem').filter({ hasText: '7 minute stopwatch run' }).filter({ hasText: 'No Task' }).first();
+  await expect(run).toBeVisible();
+  await page.getByRole('button', { name: 'Focus sessions' }).click();
+  await expect(run).toBeHidden();
 });
 
 test('a finished Focus session is saved with its reflection and listed in the history', async ({ page }) => {
@@ -86,6 +92,7 @@ test('a finished Focus session is saved with its reflection and listed in the hi
   await page.goto('/focus/history');
   const session = page.getByRole('listitem').filter({ hasText: 'Phone in another room' });
   await expect(session).toContainText('10 minute focus session');
+  await expect(session).toContainText('Study chapter three');
 });
 
 test('editing a Task never overwrites time this page has not heard about', async ({ page }) => {
