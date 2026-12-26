@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { GetToken } from "@/lib/backend";
 import { getTasksForDateRange } from "@/lib/tasks-api";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import { changeQueue } from "@/tasks/changeQueue";
@@ -25,7 +26,7 @@ function useHasMounted(): boolean {
 export default function useTasksForWeek(
   startDate: string,
   endDate: string,
-  getToken: () => Promise<string | null>
+  getToken: GetToken
 ) {
   const queryClient = useQueryClient();
   const cache = taskCache(queryClient);

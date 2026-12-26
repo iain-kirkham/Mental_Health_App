@@ -4,7 +4,8 @@ import { useEffect } from 'react'
 import { useAuth } from '@clerk/nextjs'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { getTaskById, HttpError, updateActualMinutes } from '@/lib/tasks-api'
+import { isGone } from '@/lib/backend'
+import { getTaskById, updateActualMinutes } from '@/lib/tasks-api'
 import { TaskGoneError } from '@/timer/runSaves'
 import { timer } from '@/timer/timer'
 import { changeQueue } from '@/tasks/changeQueue'
@@ -23,7 +24,7 @@ async function orTaskGone<T>(request: Promise<T>): Promise<T> {
   try {
     return await request
   } catch (error) {
-    if (error instanceof HttpError && error.status === 404) throw new TaskGoneError(error.message)
+    if (isGone(error)) throw new TaskGoneError()
     throw error
   }
 }

@@ -1,12 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { HttpError, isGone, type GetToken } from "@/lib/backend";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import * as api from "@/lib/mood-api";
 import { createOutbox } from "@/lib/outbox";
-import { HttpError } from "@/lib/tasks-api";
 import type { MoodEntryCreationDTO, MoodEntryResponseDTO } from "@/types";
-
-type GetToken = () => Promise<string | null>;
 
 export const MOOD_ENTRIES = ["mood-entries"];
 const SAVE_WAIT_MS = 5_000;
@@ -72,7 +70,7 @@ export const moodJournal = {
     try {
       await api.deleteMoodEntry(id, getToken);
     } catch (error) {
-      if (!(error instanceof HttpError && error.status === 404)) throw error;
+      if (!isGone(error)) throw error;
     }
     queryClient.setQueryData<MoodEntryResponseDTO[]>(MOOD_ENTRIES, (entries) => entries?.filter((it) => it.id !== id));
     void queryClient.invalidateQueries({ queryKey: MOOD_ENTRIES });

@@ -1,10 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { isGone, type GetToken } from "@/lib/backend";
 import * as api from "@/lib/tasks-api";
 import type { TaskRequestDTO, TaskResponseDTO } from "@/types";
 import { changeQueue } from "./changeQueue";
 import { applyChange, type TaskChange } from "./taskChanges";
-
-type GetToken = () => Promise<string | null>;
 
 /** Every cached Task list has a key starting with this, followed by its first and last day. */
 const TASKS = "tasks";
@@ -86,7 +85,7 @@ function createTaskCache(queryClient: QueryClient) {
   };
 
   const ignoreIfGone = (error: unknown) => {
-    if (!(error instanceof api.HttpError && error.status === 404)) throw error;
+    if (!isGone(error)) throw error;
   };
 
   /** Sends a change to the server and records what the server says came of it. `retry` means it may
