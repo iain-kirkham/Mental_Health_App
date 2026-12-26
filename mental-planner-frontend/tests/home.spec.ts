@@ -46,6 +46,14 @@ test.describe('Home Page', () => {
     await expect(page.getByText('Made by one ADHD brain, for others like it.')).toBeVisible();
   });
 
+  test('should link to the privacy policy without signing in', async ({ page }) => {
+    const link = page.getByRole('main').getByRole('link', { name: 'Privacy policy' });
+
+    await Promise.all([page.waitForURL('**/privacy'), link.click()]);
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
+  });
+
   test('should show an icon on each tool link', async ({ page }) => {
     const main = page.getByRole('main');
     for (const name of [/Planner/, /Focus sessions/, /Mood tracker/]) {
