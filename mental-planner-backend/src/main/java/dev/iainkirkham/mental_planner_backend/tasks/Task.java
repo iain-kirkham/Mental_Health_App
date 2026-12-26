@@ -83,8 +83,8 @@ public class Task {
 
     /**
      * Minutes actually tracked against this task via start/pause time tracking.
-     * Mutated only through {@link #applyManualEntry}, {@link #unwindManualEntry}, and
-     * {@link #recordTimerCheckpoint} - see those for the rules governing this total.
+     * Mutated only through {@link #applyManualEntry}, {@link #unwindManualEntry},
+     * {@link #addRunMinutes} and {@link #recordTimerCheckpoint} - see those for the rules governing this total.
      */
     @Setter(AccessLevel.NONE)
     @Column(name = "actual_minutes", nullable = false)
@@ -139,6 +139,15 @@ public class Task {
      */
     public void unwindManualEntry(int minutes) {
         this.actualMinutes = Math.max(0, this.actualMinutes - minutes);
+    }
+
+    /**
+     * Adds time from a Run onto the tracked total.
+     *
+     * @param minutes the part of the Run not added before; must be positive.
+     */
+    public void addRunMinutes(int minutes) {
+        this.actualMinutes += minutes;
     }
 
     /**

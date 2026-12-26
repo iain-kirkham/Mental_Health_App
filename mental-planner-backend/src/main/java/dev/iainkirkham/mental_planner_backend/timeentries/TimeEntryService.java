@@ -52,10 +52,11 @@ public class TimeEntryService {
      * Looks up a task by ID, verifying it belongs to the authenticated user. Used (rather than
      * a separate {@link TaskService#assertOwnedByCurrentUser} check) by the methods below that
      * also need to mutate the Task itself, so ownership is verified and the entity fetched in
-     * one query instead of two.
+     * one query instead of two. Locks the Task, so that changing its total can't lose a change made
+     * at the same moment.
      */
     private Task findOwnedTask(Long taskId) {
-        return ownedEntityLookup.findOwnedOrThrow(taskRepository::findByIdAndUserId, taskId, "Task");
+        return ownedEntityLookup.findOwnedOrThrow(taskRepository::findForUpdate, taskId, "Task");
     }
 
     /**

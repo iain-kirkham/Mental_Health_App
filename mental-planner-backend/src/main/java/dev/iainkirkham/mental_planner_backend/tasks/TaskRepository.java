@@ -1,6 +1,9 @@
 package dev.iainkirkham.mental_planner_backend.tasks;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -15,6 +18,20 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
      * @return Optional containing the task if found and belongs to the user
      */
     Optional<Task> findByIdAndUserId(Long id, String userId);
+
+    /**
+     * Like {@link #findByIdAndUserId}, but holds off other changes to the task until the transaction
+     * ends. Use it to add to actualMinutes, or two additions at once would lose one, and before
+     * loading the task any other way, or that older copy is returned.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Task t WHERE t.id = :id AND t.userId = :userId")
+    Optional<Task> findForUpdate(Long id, String userId);
+
+    /**
+     * Whether a task exists and belongs to a user, without loading it.
+     */
+    boolean existsByIdAndUserId(Long id, String userId);
 
     /**
      * Batch-fetch tasks by ID, scoped to a specific user, used to validate an entire
