@@ -1,58 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskResponseDTO } from "@/types";
-import type { RunEntry, TimerServer } from "./runSaves";
+import { FakeTimerServer } from "./fakeTimerServer";
+import type { TimerServer } from "./runSaves";
 import type { CompletedFocusSession } from "./timer";
 
 const MINUTE = 60_000;
-
-/** An in-memory backend holding each Task's Actual minutes. */
-class FakeServer implements TimerServer {
-  userId: string | null = "user_1";
-  totals = new Map<number, number>([[1, 10], [2, 0]]);
-  entries: RunEntry[] = [];
-  delays = 0;
-  offline = false;
-  /** Changes arrive, but the browser never hears back. */
-  loseReplies = false;
-
-  private request<T>(handle: () => T): T {
-    if (this.offline) throw new TypeError("Failed to fetch");
-    return handle();
-  }
-  private change<T>(handle: () => T): T {
-    const reply = this.request(handle);
-    if (this.loseReplies) throw new TypeError("Failed to fetch");
-    return reply;
-  }
-  private async requireTask(taskId: number | null) {
-    // The class from the current copy of the module, so `instanceof` works in the newest tab.
-    const { TaskGoneError } = await import("./runSaves");
-    if (taskId !== null && !this.totals.has(taskId)) throw new TaskGoneError();
-  }
-
-  async getActualMinutes(taskId: number) {
-    await this.requireTask(taskId);
-    return this.request(() => this.totals.get(taskId)!);
-  }
-  async setActualMinutes(taskId: number, actualMinutes: number) {
-    this.change(() => this.totals.set(taskId, actualMinutes));
-  }
-  async logEntry(entry: RunEntry) {
-    await this.requireTask(entry.taskId);
-    return this.change(() => this.entries.push(entry));
-  }
-  async findEntry(entry: RunEntry) {
-    return this.request(() => {
-      const index = this.entries.findIndex((other) => other.startedAt === entry.startedAt);
-      return index === -1 ? null : index + 1;
-    });
-  }
-  saveDelayed() {
-    this.delays++;
-  }
-  savedElsewhere = vi.fn();
-}
 
 let closeTabs: (() => void)[] = [];
 
@@ -118,13 +71,13 @@ function task(id: number, overrides: Partial<TaskResponseDTO> = {}): TaskRespons
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe("timer", () => {
-  let server: FakeServer;
+  let server: FakeTimerServer;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 24, 9, 0, 0));
     localStorage.clear();
-    server = new FakeServer();
+    server = new FakeTimerServer();
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { locks: fakeLocks() }));
     announceStorageChanges();
   });
@@ -376,15 +329,15 @@ describe("timer", () => {
       await pass(5 * MINUTE);
       timer.stop();
       await pass(0);
-      timer.retrySaves();
+      timer.sync();
       await pass(0);
       expect(result.current).toBeNull();
       expect(server.delays).toBe(1);
 
       server.offline = false;
-      timer.retrySaves();
+      timer.sync();
       await pass(0);
-      timer.retrySaves();
+      timer.sync();
       await pass(0);
       expect(server.totals.get(1)).toBe(15);
       expect(server.entries).toEqual([expect.objectContaining({ taskId: 1, minutes: 5 })]);
@@ -421,7 +374,7 @@ describe("timer", () => {
       await pass(0);
 
       server.loseReplies = false;
-      timer.retrySaves();
+      timer.sync();
       await pass(0);
       expect(server.totals.get(1)).toBe(18);
       expect(server.entries).toEqual([expect.objectContaining({ minutes: 8 })]);
@@ -437,7 +390,7 @@ describe("timer", () => {
 
       server.offline = false;
       server.totals.delete(1);
-      timer.retrySaves();
+      timer.sync();
       await pass(0);
       expect(server.entries).toEqual([expect.objectContaining({ taskId: null, minutes: 5 })]);
     });
@@ -464,7 +417,7 @@ describe("timer", () => {
       timer.stop();
       await pass(0);
 
-      const other = new FakeServer();
+      const other = new FakeTimerServer();
       other.userId = "user_2";
       timer.connect(other);
       await pass(0);
@@ -556,42 +509,261 @@ describe("timer", () => {
 
     it("tells the other tab that its loaded totals are out of date", async () => {
       const first = await openTab(server);
-      const otherServer = new FakeServer();
+      const otherServer = new FakeTimerServer();
       await openTab(otherServer);
       first.timer.startStopwatch(1);
       await pass(5 * MINUTE);
-      expect(otherServer.savedElsewhere).not.toHaveBeenCalled();
+      const before = otherServer.elsewhere;
       first.timer.pause();
       await pass(MINUTE);
-      expect(otherServer.savedElsewhere).toHaveBeenCalled();
+      expect(otherServer.elsewhere).toBeGreaterThan(before);
     });
   });
 
-  it("carries over a Run saved by the previous version", async () => {
-    localStorage.setItem(
-      "task-timer-state-v1",
-      JSON.stringify({
-        version: 0,
-        state: {
-          mode: "stopwatch",
-          activeTaskId: 1,
-          sessionLengthMinutes: null,
-          startedAt: Date.now() - 5 * MINUTE,
-          elapsedWhenPaused: 180,
-          elapsedSeconds: 480,
-          isRunning: true,
-          baseActualMinutes: 7,
-          firstStartedAt: new Date(Date.now() - 20 * MINUTE).toISOString(),
-          runKey: "old-run",
-          runStartActualMinutes: 7,
-        },
-      })
-    );
-    const { timer } = await openTab(server); // the old pause already saved 3 of the 10 minutes
-    timer.pause();
+  describe("on several devices", () => {
+    /** Another device, which has its own browser storage. */
+    async function onPhone(act: (phone: Awaited<ReturnType<typeof openTab>>) => void | Promise<void>) {
+      const laptop = { ...localStorage };
+      const userId = server.userId;
+      localStorage.clear();
+      const phone = await openTab(server);
+      await pass(0);
+      await act(phone);
+      await pass(0);
+      phone.close();
+      localStorage.clear();
+      Object.entries(laptop).forEach(([key, value]) => localStorage.setItem(key, value));
+      server.userId = userId;
+    }
+    const check = async (tab: { timer: { sync: () => void } }) => {
+      tab.timer.sync();
+      await pass(1000);
+    };
+
+    it("shows and controls a Run started on another", async () => {
+      const laptop = await openTab(server);
+      const { result } = renderHook(() => laptop.useRun());
+      laptop.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      await onPhone((phone) => {
+        expect(renderHook(() => phone.useRun()).result.current).toMatchObject({ taskId: 1, running: true, elapsedSeconds: 300 });
+        phone.timer.pause();
+      });
+      await check(laptop);
+      expect(result.current).toMatchObject({ running: false, elapsedSeconds: 300, unsavedSeconds: 0 });
+      expect(server.elsewhere).toBeGreaterThan(0);
+
+      laptop.timer.resume();
+      await pass(2 * MINUTE);
+      await onPhone((phone) => phone.timer.stop());
+      await check(laptop);
+      expect(result.current).toBeNull();
+      expect(server.totals.get(1)).toBe(17);
+      expect(server.entries).toEqual([expect.objectContaining({ minutes: 7 })]);
+    });
+
+    it("switches to a Run started on another, recording this one", async () => {
+      const laptop = await openTab(server);
+      const { result } = renderHook(() => laptop.useRun());
+      laptop.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      await onPhone((phone) => phone.timer.startStopwatch(2));
+      await check(laptop);
+
+      expect(result.current).toMatchObject({ taskId: 2, running: true });
+      expect(server.entries).toEqual([expect.objectContaining({ taskId: 1, minutes: 5 })]);
+    });
+
+    it("doesn't finish a session that was cancelled on another, or ask how it went", async () => {
+      const laptop = await openTab(server);
+      const onCompleted = vi.fn();
+      laptop.timer.onFocusSessionCompleted(onCompleted);
+      laptop.timer.startFocus(1, 25);
+      await pass(5 * MINUTE);
+      await onPhone((phone) => phone.timer.cancel());
+      await pass(25 * MINUTE); // without checking first
+
+      expect(server.entries).toEqual([]);
+      expect(server.totals.get(1)).toBe(10);
+      expect(onCompleted).not.toHaveBeenCalled();
+    });
+
+    it("goes back to a session that was paused on another when it seems to have finished", async () => {
+      const laptop = await openTab(server);
+      const { result } = renderHook(() => laptop.useRun());
+      const onCompleted = vi.fn();
+      laptop.timer.onFocusSessionCompleted(onCompleted);
+      laptop.timer.startFocus(1, 25);
+      await pass(10 * MINUTE);
+      await onPhone((phone) => phone.timer.pause());
+      await pass(15 * MINUTE);
+      expect(result.current).toMatchObject({ kind: "focus", running: false, elapsedSeconds: 600 });
+      expect(onCompleted).not.toHaveBeenCalled();
+
+      laptop.timer.resume();
+      await pass(15 * MINUTE);
+      expect(server.entries).toEqual([expect.objectContaining({ minutes: 25 })]);
+      expect(onCompleted).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps time recorded offline, and then follows the other device's Run", async () => {
+      const laptop = await openTab(server);
+      const { result } = renderHook(() => laptop.useRun());
+      server.offline = true;
+      laptop.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      server.offline = false;
+      await onPhone((phone) => phone.timer.startStopwatch(2));
+      server.offline = true;
+      await pass(5 * MINUTE);
+      laptop.timer.stop();
+      await pass(0);
+      server.offline = false;
+      await check(laptop);
+
+      expect(server.entries).toEqual([expect.objectContaining({ taskId: 1, minutes: 10 })]);
+      expect(result.current).toMatchObject({ taskId: 2, running: true });
+    });
+
+    it("acts on what the user did last, even if the other device's clock is ahead", async () => {
+      const laptop = await openTab(server);
+      const { result } = renderHook(() => laptop.useRun());
+      const now = Date.now();
+      await onPhone((phone) => {
+        vi.setSystemTime(now + 10 * MINUTE);
+        phone.timer.startStopwatch(1);
+      });
+      vi.setSystemTime(now);
+      await check(laptop);
+      laptop.timer.startStopwatch(2);
+      await check(laptop);
+      expect(result.current).toMatchObject({ taskId: 2, running: true });
+    });
+
+    it("ends a Stopwatch run whose Task was deleted on another", async () => {
+      const laptop = await openTab(server);
+      const { result } = renderHook(() => laptop.useRun());
+      laptop.timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      server.totals.delete(1);
+      [...server.runs.values()][0].taskId = null;
+      await check(laptop);
+      expect(result.current).toBeNull();
+      expect(server.entries).toEqual([expect.objectContaining({ taskId: null, minutes: 5 })]);
+    });
+
+    it("shows whoever signs in their own Run", async () => {
+      const { timer, useRun } = await openTab(server);
+      const { result } = renderHook(() => useRun());
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+
+      const other = new FakeTimerServer();
+      other.userId = "user_2";
+      timer.connect(other);
+      await pass(0);
+      expect(result.current).toBeNull();
+      expect(other.runs.size).toBe(0);
+
+      timer.connect(server);
+      await pass(0);
+      expect(result.current).toMatchObject({ taskId: 1, running: true, elapsedSeconds: 300 });
+    });
+  });
+
+  it("doesn't let the next Run's start arrive before a cancel, which would keep the cancelled time", async () => {
+    const { timer } = await openTab(server);
+    timer.startFocus(1, 25);
+    await pass(5 * MINUTE);
+    const saveRun = server.saveRun.bind(server);
+    server.saveRun = async (save) => {
+      if (save.endedAt) throw new TypeError("Failed to fetch");
+      return saveRun(save);
+    };
+    timer.cancel();
+    timer.startStopwatch(2);
+    await pass(0);
+    server.saveRun = saveRun;
+    timer.sync();
     await pass(0);
 
-    expect(server.totals.get(1)).toBe(15);
+    expect(server.entries).toEqual([]);
+    expect(server.runs.size).toBe(2);
+  });
+
+  it("says nothing about a delay until there is time to lose", async () => {
+    const { timer } = await openTab(server);
+    server.offline = true;
+    timer.startStopwatch(1);
+    await pass(5 * MINUTE);
+    expect(server.delays).toBe(0);
+    timer.pause();
+    await pass(0);
+    expect(server.delays).toBe(1);
+  });
+
+  describe("after an update from the version that added up the time itself", () => {
+    const startedAt = new Date(2026, 11, 24, 8, 40).toISOString();
+    const run = (changes = {}) => ({
+      key: "old-run", userId: "user_1", kind: "stopwatch", taskId: 1, lengthMinutes: null, startedAt,
+      segmentStartedAt: Date.now() - 5 * MINUTE, secondsAtLastPause: 180, lastPausedAt: startedAt, savedMinutes: 3, ...changes,
+    });
+    const store = (version: number, state: object) => localStorage.setItem("task-timer-state-v1", JSON.stringify({ version, state }));
+    const storeSave = (minutes: number, ended: boolean, ledger?: object) => {
+      const entry = { taskId: 1, startedAt, endedAt: startedAt, minutes, entryDate: "2026-12-24", source: "STOPWATCH" };
+      const save = { runKey: "old-run", userId: "user_1", taskId: 1, minutes, alreadySaved: 0, entry: ended ? entry : null };
+      localStorage.setItem("task-timer-pending-v1:old-run", JSON.stringify(save));
+      if (ledger) localStorage.setItem("task-timer-ledger-v1", JSON.stringify([{ runKey: "old-run", savedMinutes: 0, ended: false, ...ledger }]));
+    };
+
+    it.each([
+      ["last", 1, () => ({ run: run() })],
+      ["one before", 0, () => ({
+        mode: "stopwatch", activeTaskId: 1, sessionLengthMinutes: null, startedAt: Date.now() - 5 * MINUTE,
+        elapsedWhenPaused: 180, firstStartedAt: startedAt, runKey: "old-run",
+      })],
+    ])("carries on a Run from the %s version, adding only what isn't saved", async (_which, version, state) => {
+      store(version, state());
+      const { timer, useRun } = await openTab(server); // the old pause already saved 3 of the 10 minutes
+      expect(renderHook(() => useRun()).result.current).toMatchObject({ elapsedSeconds: 480, unsavedSeconds: 300 });
+      timer.stop();
+      await pass(0);
+      expect(server.totals.get(1)).toBe(15);
+      expect(server.entries).toEqual([expect.objectContaining({ minutes: 8 })]);
+    });
+
+    it("saves a finished Run that was waiting", async () => {
+      storeSave(5, true);
+      await openTab(server);
+      await pass(0);
+      expect(server.totals.get(1)).toBe(15);
+      expect(server.entries).toEqual([expect.objectContaining({ minutes: 5 })]);
+      expect(localStorage.getItem("task-timer-pending-v1:old-run")).toBeNull();
+    });
+
+    it("doesn't count time twice when it had arrived and only the reply was lost", async () => {
+      server.totals.set(1, 15);
+      server.entries.push({ taskId: 1, startedAt, endedAt: startedAt, minutes: 5, entryDate: "2026-12-24", source: "STOPWATCH" });
+      storeSave(5, true, { attempt: { total: 15, minutes: 5 }, entryAttempted: true });
+      await openTab(server);
+      await pass(0);
+      expect(server.totals.get(1)).toBe(15);
+      expect(server.entries).toHaveLength(1);
+    });
+
+    it("settles a waiting pause before the rest of the same Run", async () => {
+      store(1, { run: run({ savedMinutes: 0 }) });
+      storeSave(3, false);
+      server.offline = true;
+      const { timer } = await openTab(server);
+      timer.stop();
+      await pass(0);
+      server.offline = false;
+      timer.sync();
+      await pass(0);
+      expect(server.totals.get(1)).toBe(18);
+      expect(server.entries).toEqual([expect.objectContaining({ minutes: 8 })]);
+    });
   });
 
   describe("views", () => {

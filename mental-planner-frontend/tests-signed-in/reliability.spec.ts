@@ -38,7 +38,7 @@ test('time is saved once when the reply is lost and the connection comes back', 
 
   await page.unroute(`${API_URL}/**`);
   const pending = () =>
-    page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('task-timer-pending')).length);
+    page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('task-run-pending')).length);
   await expect.poll(pending, { timeout: 20_000 }).toBe(0); // it checks for the server every 5s
   expect((await savedTask(page, id)).actualMinutes).toBe(6);
   expect((await savedEntries(page)).filter((entry) => entry.taskId === id)).toHaveLength(1);
@@ -129,7 +129,7 @@ test('Task changes and time tracked while the server is unreachable survive clos
 
   const [tab] = tabs;
   const unsaved = () =>
-    tab.evaluate(() => Object.keys(localStorage).filter((key) => /^task-(change|timer-pending)-v1:/.test(key)).length);
+    tab.evaluate(() => Object.keys(localStorage).filter((key) => /^task-(change|run-pending)-v1:/.test(key)).length);
   await expect.poll(unsaved, { timeout: 30_000 }).toBe(0);
   expect((await savedTask(tab, existing)).title).toBe('Renamed offline');
   const newTasks = (await savedTasksToday(tab)).filter((task) => task.title === 'Added offline');
