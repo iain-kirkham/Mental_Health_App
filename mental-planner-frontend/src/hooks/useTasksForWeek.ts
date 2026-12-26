@@ -22,6 +22,15 @@ function useHasMounted(): boolean {
   return useSyncExternalStore(subscribeNoop, () => true, () => false);
 }
 
+const POSITIONS_START = Date.UTC(2026, 0, 1);
+let lastUnseenPosition = 0;
+
+/** A position after every Task already in a day, for a day whose Tasks aren't loaded. The seconds
+ * since 2026 are far above the positions of Tasks arranged by hand, and go up with every use. They
+ * fit the backend's 32-bit numbers until 2094. */
+const endOfUnseenDay = () =>
+  (lastUnseenPosition = Math.max(lastUnseenPosition + 1, Math.floor((Date.now() - POSITIONS_START) / 1000)));
+
 /** A week's Tasks, including changes still being saved, and everything the user can do to them. */
 export default function useTasksForWeek(
   startDate: string,
@@ -71,6 +80,9 @@ export default function useTasksForWeek(
     return cache.withPending(confirmed, changeQueue.pending(), startDate, endDate);
   };
 
+  const isLoaded = (dateKey: string) =>
+    startDate <= dateKey && dateKey <= endDate && queryClient.getQueryData(queryKey) !== undefined;
+
   /** Finds a Task by its id, or by the temporary id it had before it was saved. */
   const findTask = useCallback(
     (id: number | null) => (id === null ? null : tasks.find((task) => task.id === changeQueue.resolve(id)) ?? null),
@@ -85,9 +97,11 @@ export default function useTasksForWeek(
     const trimmed = title.trim();
     if (!trimmed) return;
 
-    const lastSortOrder = currentTasks()
-      .filter((task) => task.scheduledDate === dateKey)
-      .reduce((max, task) => Math.max(max, task.sortOrder), -1);
+    const sortOrder = isLoaded(dateKey)
+      ? currentTasks()
+          .filter((task) => task.scheduledDate === dateKey)
+          .reduce((max, task) => Math.max(max, task.sortOrder), -1) + 1
+      : endOfUnseenDay();
 
     changeQueue.add({
       type: "addTask",
@@ -99,7 +113,7 @@ export default function useTasksForWeek(
         startTime: null,
         endTime: null,
         completed: false,
-        sortOrder: lastSortOrder + 1,
+        sortOrder,
         plannedMinutes: details?.plannedMinutes ?? null,
         category: details?.category ?? null,
         archived: false,
@@ -113,11 +127,15 @@ export default function useTasksForWeek(
     changeQueue.add({ type: "setCompletion", id, completed });
   };
 
-  /** Moves a Task to `index` in a day, or to the end of it. */
+  /** Moves a Task to `index` in a day, or to the end of it. In a day that isn't loaded, always to the end. */
   const moveTask = (id: number, dateKey: string, index = Infinity) => {
     const current = currentTasks();
     const taskId = changeQueue.resolve(id);
     if (!current.some((task) => task.id === taskId)) return;
+    if (!isLoaded(dateKey)) {
+      changeQueue.add({ type: "editTask", id: taskId, changes: { scheduledDate: dateKey, sortOrder: endOfUnseenDay() } });
+      return;
+    }
     changeQueue.add({ type: "moveTask", id: taskId, dateKey, order: orderAfterMove(current, taskId, dateKey, index) });
   };
 
