@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useAuth } from '@clerk/nextjs'
 import {
   DndContext,
@@ -12,7 +13,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { addDays, addWeeks, format, isToday, parseISO, startOfWeek, subWeeks } from 'date-fns'
-import { ChevronLeft, ChevronRight, ListChecks, Zap } from 'lucide-react'
+import { ChevronLeft, ChevronRight, History, ListChecks, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DayColumn from '@/components/today/DayColumn'
 import TaskCard from '@/components/today/TaskCard'
@@ -206,9 +207,16 @@ export default function PlannerPage() {
             ) : (
               // Today mode has nothing to page through - the week-nav controls would just sit
               // disabled, wasting space that's scarce on mobile - so only the date itself shows.
-              <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
-                {format(new Date(), 'EEEE, MMM d, yyyy')}
-              </span>
+              <>
+                <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
+                  {format(new Date(), 'EEEE, MMM d, yyyy')}
+                </span>
+                <Button asChild variant="ghost" size="icon" className="h-7 w-7">
+                  <Link href="/focus/history" aria-label="Where today's time went" title="Where today's time went">
+                    <History className="h-4 w-4" />
+                  </Link>
+                </Button>
+              </>
             )}
             {!isDesktop && viewMode === 'today' && (
               <Button

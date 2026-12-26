@@ -59,3 +59,12 @@ export function toFriendlyMessage(error: unknown, fallbackMessage: string): stri
   if (isNetworkError(error)) return "Couldn't reach the server. Check your connection and try again."
   return error instanceof Error ? error.message : fallbackMessage
 }
+
+/** What to tell the user about a query: why it failed, or that it is waiting for a connection. */
+export function queryProblem(
+  { data, error, isPaused }: { data: unknown; error: unknown; isPaused: boolean },
+  fallbackMessage: string
+): string | null {
+  if (error) return toFriendlyMessage(error, fallbackMessage)
+  return isPaused && data === undefined ? `You're offline. ${fallbackMessage}` : null
+}

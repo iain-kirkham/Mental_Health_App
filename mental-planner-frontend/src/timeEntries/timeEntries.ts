@@ -29,6 +29,12 @@ export function timeEntryStore(queryClient: QueryClient, getToken: GetToken) {
       queryFn: () => api.getTaskTimeEntries(taskId, getToken),
     }),
 
+    /** The entries counted toward one day ("YYYY-MM-DD"), with or without a Task, latest first. */
+    onDay: (date: string) => ({
+      queryKey: [TIME_ENTRIES, "day", date],
+      queryFn: () => api.getTimeEntriesInRange(date, date, getToken),
+    }),
+
     /** Every entry, with or without a Task, most recent day first. */
     all: () => ({
       queryKey: [TIME_ENTRIES, "all"],

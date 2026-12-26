@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useInBrowser } from "@/hooks/useInBrowser";
 import type { GetToken } from "@/lib/backend";
 import { getTasksForDateRange } from "@/lib/tasks-api";
 import { toFriendlyMessage } from "@/lib/connectivity";
@@ -9,18 +10,6 @@ import { taskCache } from "@/tasks/taskCache";
 import { orderAfterMove } from "@/tasks/taskChanges";
 import { timer } from "@/timer/timer";
 import type { SubtaskRequestDTO, TaskPriority, TaskRequestDTO, TaskResponseDTO } from "@/types";
-
-function subscribeNoop() {
-  return () => {};
-}
-
-/** PersistQueryClientProvider's `isRestoring` flag can make useQuery's optimistic result
- * differ between the server render and the client's first hydration pass (it branches on
- * `environmentManager.isServer()` internally). Gating isLoading behind mount status forces
- * both passes to agree on the loading/skeleton state regardless of that internal timing. */
-function useHasMounted(): boolean {
-  return useSyncExternalStore(subscribeNoop, () => true, () => false);
-}
 
 const POSITIONS_START = Date.UTC(2026, 0, 1);
 let lastUnseenPosition = 0;
@@ -45,7 +34,9 @@ export default function useTasksForWeek(
     queryKey,
     queryFn: () => getTasksForDateRange(startDate, endDate, getToken),
   });
-  const hasMounted = useHasMounted();
+  // PersistQueryClientProvider's `isRestoring` flag can make useQuery's optimistic result differ
+  // between the server render and the client's first hydration pass, so both say "loading".
+  const hasMounted = useInBrowser();
   // `query.isPending` stays true while a fetch is paused offline (no error, no data, no
   // progress) - gating the skeleton on that alone left the board stuck "loading" forever when
   // there's no persisted cache to fall back to. `isPending && isFetching` excludes the paused
