@@ -3,36 +3,22 @@
 import { useDraggable } from '@dnd-kit/core'
 import { format } from 'date-fns'
 import { Plus } from 'lucide-react'
-import DraggableTaskCardShell from './DraggableTaskCardShell'
+import TaskCard from './TaskCard'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useRun } from '@/timer/useRun'
 import { makeQueueId } from '@/lib/timeline-drag-ids'
 import type { TaskResponseDTO } from '@/types'
 
-interface DraggableTaskCardProps {
-  task: TaskResponseDTO
-  onToggleComplete: (id: number, completed: boolean) => void
-  onToggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void
-  onAddSubtask: (taskId: number, title: string) => void
-  onOpenDetail: (task: TaskResponseDTO) => void
-  onOpenFocus: (task: TaskResponseDTO) => void
-}
-
 /** Drag out onto the TimelineGrid to time-box the task; a plain click still opens the detail
  * modal since dnd-kit only starts a drag past the sensor's activation distance. */
-function DraggableTaskCard({ task, ...handlers }: DraggableTaskCardProps) {
+function DraggableTaskCard({ task }: { task: TaskResponseDTO }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: makeQueueId(task.id) })
 
   return (
-    <DraggableTaskCardShell
-      task={task}
-      setNodeRef={setNodeRef}
-      attributes={attributes}
-      listeners={listeners}
-      className={isDragging ? 'opacity-40' : undefined}
-      {...handlers}
-    />
+    <div ref={setNodeRef} className={isDragging ? 'opacity-40' : undefined}>
+      <TaskCard task={task} dragHandleAttributes={attributes} dragHandleListeners={listeners} />
+    </div>
   )
 }
 
@@ -41,11 +27,6 @@ interface TodayColumnProps {
   tasks: TaskResponseDTO[]
   isLoading?: boolean
   onRequestAddTask: () => void
-  onToggleComplete: (id: number, completed: boolean) => void
-  onToggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void
-  onAddSubtask: (taskId: number, title: string) => void
-  onOpenDetail: (task: TaskResponseDTO) => void
-  onOpenFocus: (task: TaskResponseDTO) => void
 }
 
 /** "1:34" style hours:minutes, matching Sunsama's planned/actual readout. */
@@ -60,11 +41,6 @@ export default function TodayColumn({
   tasks,
   isLoading,
   onRequestAddTask,
-  onToggleComplete,
-  onToggleSubtask,
-  onAddSubtask,
-  onOpenDetail,
-  onOpenFocus,
 }: TodayColumnProps) {
   const run = useRun()
 
@@ -133,11 +109,6 @@ export default function TodayColumn({
             <DraggableTaskCard
               key={task.id}
               task={task}
-              onToggleComplete={onToggleComplete}
-              onToggleSubtask={onToggleSubtask}
-              onAddSubtask={onAddSubtask}
-              onOpenDetail={onOpenDetail}
-              onOpenFocus={onOpenFocus}
             />
           ))
         )}

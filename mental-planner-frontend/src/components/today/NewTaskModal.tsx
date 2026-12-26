@@ -11,16 +11,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import DatePickerButton from './DatePickerButton'
 import PriorityPicker from './PriorityPicker'
+import { useTaskActions } from '@/tasks/taskActions'
 import type { TaskPriority } from '@/types'
 
 interface NewTaskModalProps {
   dateKey: string | null
   onOpenChange: (open: boolean) => void
-  onCreate: (
-    dateKey: string,
-    title: string,
-    details: { description: string | null; category: string | null; plannedMinutes: number | null; priority: TaskPriority }
-  ) => void
 }
 
 function formatDuration(minutes: number) {
@@ -31,13 +27,12 @@ function formatDuration(minutes: number) {
 
 function NewTaskForm({
   dateKey,
-  onCreate,
   onOpenChange,
 }: {
   dateKey: string
-  onCreate: NewTaskModalProps['onCreate']
   onOpenChange: (open: boolean) => void
 }) {
+  const { addTask } = useTaskActions()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
@@ -58,7 +53,7 @@ function NewTaskForm({
     event.preventDefault()
     if (!title.trim()) return
 
-    onCreate(selectedDate, title, {
+    addTask(selectedDate, title, {
       description: description.trim() || null,
       category: category.trim() || null,
       plannedMinutes: plannedMinutes.trim() === '' ? null : Math.max(0, Number(plannedMinutes)),
@@ -168,11 +163,11 @@ function NewTaskForm({
   )
 }
 
-export default function NewTaskModal({ dateKey, onOpenChange, onCreate }: NewTaskModalProps) {
+export default function NewTaskModal({ dateKey, onOpenChange }: NewTaskModalProps) {
   return (
     <Dialog open={dateKey !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6 sm:p-8">
-        {dateKey && <NewTaskForm key={dateKey} dateKey={dateKey} onCreate={onCreate} onOpenChange={onOpenChange} />}
+        {dateKey && <NewTaskForm key={dateKey} dateKey={dateKey} onOpenChange={onOpenChange} />}
       </DialogContent>
     </Dialog>
   )

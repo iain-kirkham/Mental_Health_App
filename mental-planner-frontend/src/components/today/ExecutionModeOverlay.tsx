@@ -10,6 +10,7 @@ import { useDebouncedCommit } from '@/hooks/useDebouncedCommit'
 import { useKeyedDraft } from '@/hooks/useKeyedDraft'
 import { timer } from '@/timer/timer'
 import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
+import { useTaskActions } from '@/tasks/taskActions'
 import type { TaskResponseDTO } from '@/types'
 
 const NOTES_SAVE_DEBOUNCE_MS = 600
@@ -23,10 +24,6 @@ interface ExecutionModeOverlayProps {
    * defaulting to the first open task in the queue. */
   initialTaskId?: number | null
   onOpenChange: (open: boolean) => void
-  onToggleComplete: (id: number, completed: boolean) => void
-  onToggleSubtask?: (taskId: number, subtaskId: number, completed: boolean) => void
-  onAddSubtask?: (taskId: number, title: string) => void
-  onUpdateNotes?: (taskId: number, notes: string) => void
 }
 
 function formatDigitalTime(totalSeconds: number) {
@@ -41,11 +38,8 @@ export default function ExecutionModeOverlay({
   tasks,
   initialTaskId = null,
   onOpenChange,
-  onToggleComplete,
-  onToggleSubtask,
-  onAddSubtask,
-  onUpdateNotes,
 }: ExecutionModeOverlayProps) {
+  const { setTaskCompletion, updateSubtask, addSubtask, updateTask } = useTaskActions()
   const [requestedTaskId, setRequestedTaskId] = useState<number | null>(null)
   const [celebrating, setCelebrating] = useState(false)
   const [panelCollapsed, setPanelCollapsed] = useState(false)
@@ -103,7 +97,7 @@ export default function ExecutionModeOverlay({
   const markDone = () => {
     if (!task) return
     setCelebrating(true)
-    onToggleComplete(task.id, true)
+    setTaskCompletion(task.id, true)
     setTimeout(() => {
       setCelebrating(false)
       // Falls back to the (now-updated) first open task once the completed one drops out.
@@ -114,7 +108,7 @@ export default function ExecutionModeOverlay({
   const handleAddSubtask = (event: FormEvent) => {
     event.preventDefault()
     if (!task || !subtaskTitle.trim()) return
-    onAddSubtask?.(task.id, subtaskTitle)
+    addSubtask(task.id, subtaskTitle)
     setSubtaskTitle('')
     setAddingSubtask(false)
   }
@@ -128,7 +122,7 @@ export default function ExecutionModeOverlay({
   const handleNotesChange = (value: string) => {
     if (!task) return
     setNotesDraftValue(value)
-    commitNotes(value, (v) => onUpdateNotes?.(task.id, v))
+    commitNotes(value, (v) => updateTask(task.id, { description: v }))
   }
 
   // Latest callback lives in a ref so the keydown listener can stay bound for the whole time the
@@ -256,9 +250,8 @@ export default function ExecutionModeOverlay({
                         <li key={subtask.id}>
                           <button
                             type="button"
-                            onClick={() => onToggleSubtask?.(task.id, subtask.id, !subtask.completed)}
-                            disabled={!onToggleSubtask}
-                            className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-base transition-colors hover:bg-accent/50 disabled:hover:bg-transparent"
+                            onClick={() => updateSubtask(task.id, subtask.id, { completed: !subtask.completed })}
+                            className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-base transition-colors hover:bg-accent/50"
                           >
                             {subtask.completed ? (
                               <CheckCircle2 className="h-5 w-5 shrink-0 text-status-done" />
@@ -271,38 +264,37 @@ export default function ExecutionModeOverlay({
                           </button>
                         </li>
                       ))}
-                      {onAddSubtask &&
-                        (addingSubtask ? (
-                          <form onSubmit={handleAddSubtask}>
-                            <input
-                              autoFocus
-                              value={subtaskTitle}
-                              onChange={(event) => setSubtaskTitle(event.target.value)}
-                              onBlur={() => {
-                                if (subtaskTitle.trim()) onAddSubtask(task.id, subtaskTitle)
+                      {addingSubtask ? (
+                        <form onSubmit={handleAddSubtask}>
+                          <input
+                            autoFocus
+                            value={subtaskTitle}
+                            onChange={(event) => setSubtaskTitle(event.target.value)}
+                            onBlur={() => {
+                              if (subtaskTitle.trim()) addSubtask(task.id, subtaskTitle)
+                              setSubtaskTitle('')
+                              setAddingSubtask(false)
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Escape') {
                                 setSubtaskTitle('')
                                 setAddingSubtask(false)
-                              }}
-                              onKeyDown={(event) => {
-                                if (event.key === 'Escape') {
-                                  setSubtaskTitle('')
-                                  setAddingSubtask(false)
-                                }
-                              }}
-                              placeholder="Subtask title"
-                              className="ml-6 h-7 w-full max-w-xs rounded-md border-none bg-muted/50 px-2 text-sm text-foreground shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                            />
-                          </form>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setAddingSubtask(true)}
-                            className="flex items-center gap-1.5 self-start rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            Add subtask
-                          </button>
-                        ))}
+                              }
+                            }}
+                            placeholder="Subtask title"
+                            className="ml-6 h-7 w-full max-w-xs rounded-md border-none bg-muted/50 px-2 text-sm text-foreground shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          />
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAddingSubtask(true)}
+                          className="flex items-center gap-1.5 self-start rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Add subtask
+                        </button>
+                      )}
                     </ul>
                   </div>
 
@@ -311,7 +303,6 @@ export default function ExecutionModeOverlay({
                     <Textarea
                       value={notesValue}
                       onChange={(event) => handleNotesChange(event.target.value)}
-                      disabled={!onUpdateNotes}
                       placeholder="Jot down notes while you work..."
                       className="min-h-28 resize-none border-none bg-muted/40 text-sm text-foreground shadow-none focus-visible:ring-1"
                     />

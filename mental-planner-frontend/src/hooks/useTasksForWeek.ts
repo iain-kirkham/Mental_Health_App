@@ -113,7 +113,8 @@ export default function useTasksForWeek(
     changeQueue.add({ type: "setCompletion", id, completed });
   };
 
-  const moveTask = (id: number, dateKey: string, index: number) => {
+  /** Moves a Task to `index` in a day, or to the end of it. */
+  const moveTask = (id: number, dateKey: string, index = Infinity) => {
     const current = currentTasks();
     const taskId = changeQueue.resolve(id);
     if (!current.some((task) => task.id === taskId)) return;
@@ -141,8 +142,8 @@ export default function useTasksForWeek(
     moveTask,
     archiveTask: (id: number) => changeQueue.add({ type: "archiveTask", id }),
     addSubtask,
-    updateSubtaskItem: (taskId: number, id: number, changes: Partial<SubtaskRequestDTO>) =>
+    updateSubtask: (taskId: number, id: number, changes: Partial<SubtaskRequestDTO>) =>
       changeQueue.add({ type: "editSubtask", taskId, id, changes }),
-    removeSubtaskItem: (taskId: number, id: number) => changeQueue.add({ type: "deleteSubtask", taskId, id }),
+    removeSubtask: (taskId: number, id: number) => changeQueue.add({ type: "deleteSubtask", taskId, id }),
   };
 }

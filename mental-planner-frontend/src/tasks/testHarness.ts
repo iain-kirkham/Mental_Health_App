@@ -2,6 +2,7 @@ import { createElement, Fragment } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { expect, vi, type MockedObject } from "vitest";
+import type { TaskActions } from "./taskActions";
 import type { TaskResponseDTO } from "@/types";
 
 export const DAY = "2026-12-24";
@@ -13,6 +14,14 @@ export function task(overrides: Partial<TaskResponseDTO> & { id: number }): Task
     priority: "NORMAL", subtasks: [], ...overrides,
   };
 }
+
+/** Task actions that only record what was asked of them. */
+export const fakeTaskActions = () =>
+  ({
+    addTask: vi.fn(), updateTask: vi.fn(), correctActualMinutes: vi.fn(), setTaskCompletion: vi.fn(), removeTask: vi.fn(),
+    moveTask: vi.fn(), archiveTask: vi.fn(), addSubtask: vi.fn(), updateSubtask: vi.fn(), removeSubtask: vi.fn(),
+    openDetail: vi.fn(), openFocus: vi.fn(),
+  }) satisfies TaskActions;
 
 type MockedApi = MockedObject<typeof import("@/lib/tasks-api")>;
 

@@ -27,9 +27,9 @@ import TimelineGrid from '@/components/today/TimelineGrid'
 import MobileTaskDrawer from '@/components/today/MobileTaskDrawer'
 import PageHeader from '@/components/PageHeader'
 import { cn } from '@/lib/utils'
-import { NOT_BOXED } from '@/lib/time-box'
 import useTasksForWeek from '@/hooks/useTasksForWeek'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { TaskActionsProvider } from '@/tasks/taskActions'
 import type { TaskResponseDTO } from '@/types'
 
 type ViewMode = 'week' | 'today'
@@ -47,20 +47,7 @@ export default function PlannerPage() {
   const startDateKey = toDateKey(weekDays[0])
   const endDateKey = toDateKey(weekDays[6])
 
-  const {
-    tasks,
-    isLoading,
-    findTask,
-    addTask,
-    updateTask,
-    correctActualMinutes,
-    setTaskCompletion,
-    removeTask,
-    moveTask,
-    addSubtask,
-    updateSubtaskItem,
-    removeSubtaskItem,
-  } = useTasksForWeek(startDateKey, endDateKey, getToken)
+  const { tasks, isLoading, findTask, ...changes } = useTasksForWeek(startDateKey, endDateKey, getToken)
 
   const columns = useMemo(() => {
     const grouped = new Map<string, TaskResponseDTO[]>()
@@ -99,15 +86,23 @@ export default function PlannerPage() {
     if (mode === 'today') setWeekAnchor(new Date())
   }
 
-  const handleToggleComplete = (id: number, completed: boolean) => {
-    void setTaskCompletion(id, completed)
+  // Whatever opens over the page also puts away the mobile queue drawer.
+  const openDetail = (task: TaskResponseDTO) => {
+    setMobileQueueOpen(false)
+    setSelectedTaskId(task.id)
+  }
+
+  const requestAddTask = (dateKey: string) => {
+    setMobileQueueOpen(false)
+    setAddTaskDateKey(dateKey)
   }
 
   // A single Focus entry point for the whole app: today's tasks open the redesigned Execution
   // Mode overlay (queue + digital timer + subtasks/notes), landing directly on the task that was
   // clicked. Other days don't have a "today's queue" to show, so they fall back to the older
   // single-task focus overlay.
-  const handleOpenFocus = (task: TaskResponseDTO) => {
+  const openFocus = (task: TaskResponseDTO) => {
+    setMobileQueueOpen(false)
     setSelectedTaskId(null)
     if (task.scheduledDate === todayDateKey) {
       setExecutionInitialTaskId(task.id)
@@ -138,252 +133,191 @@ export default function PlannerPage() {
     const overTaskIndex = destColumn.findIndex((task) => String(task.id) === String(over.id))
     const destIndex = overTaskIndex === -1 ? destColumn.length : overTaskIndex
 
-    void moveTask(taskId, destDateKey, destIndex)
+    changes.moveTask(taskId, destDateKey, destIndex)
   }
 
+  const todayQueue = (
+    <TodayColumn
+      date={new Date()}
+      tasks={todayTasks}
+      isLoading={isLoading}
+      onRequestAddTask={() => requestAddTask(todayDateKey)}
+    />
+  )
+
   return (
-    <main className="flex h-[calc(100vh-4rem)] flex-col">
-      <PageHeader title="Planner">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="View">
-            <button
-              type="button"
-              onClick={() => handleSelectView('week')}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                viewMode === 'week' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              Week
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectView('today')}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                viewMode === 'today' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              Today
-            </button>
-          </div>
-          {viewMode === 'week' ? (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => setWeekAnchor((d) => subWeeks(d, 1))}
-                aria-label="Previous week"
+    <TaskActionsProvider value={{ ...changes, openDetail, openFocus }}>
+      <main className="flex h-[calc(100vh-4rem)] flex-col">
+        <PageHeader title="Planner">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="View">
+              <button
+                type="button"
+                onClick={() => handleSelectView('week')}
+                className={cn(
+                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                  viewMode === 'week' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                )}
               >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
-                {`${format(weekDays[0], 'MMM d')} – ${format(weekDays[6], 'MMM d, yyyy')}`}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => setWeekAnchor((d) => addWeeks(d, 1))}
-                aria-label="Next week"
+                Week
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectView('today')}
+                className={cn(
+                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                  viewMode === 'today' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                )}
               >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-              <DatePickerButton
-                value={toDateKey(weekAnchor)}
-                onChange={(dateKey) => setWeekAnchor(parseISO(dateKey))}
-                showLabel={false}
-                ariaLabel="Jump to date"
-                className="ml-1"
-              />
-            </>
-          ) : (
-            // Today mode has nothing to page through - the week-nav controls would just sit
-            // disabled, wasting space that's scarce on mobile - so only the date itself shows.
-            <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
-              {format(new Date(), 'EEEE, MMM d, yyyy')}
-            </span>
-          )}
-          {!isDesktop && viewMode === 'today' && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1.5 px-2.5 text-xs"
-              onClick={() => setMobileQueueOpen(true)}
-            >
-              <ListChecks className="h-3.5 w-3.5" />
-              Tasks
-            </Button>
-          )}
-          {weekHasToday && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-1 h-7 gap-1.5 px-2.5 text-xs text-primary hover:text-primary"
-              onClick={() => {
-                setExecutionInitialTaskId(null)
-                setExecutionModeOpen(true)
-              }}
-              disabled={!executionQueueOpen}
-            >
-              <Zap className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Execution Mode</span>
-            </Button>
-          )}
-        </div>
-      </PageHeader>
-
-      {viewMode === 'week' ? (
-        <div className="flex min-h-0 flex-1 gap-3 px-3 py-3 md:px-4">
-          <div className="min-w-0 flex-1">
-            <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-              <div className="grid h-full grid-cols-1 gap-3 overflow-x-auto sm:grid-cols-2 lg:grid-cols-7">
-                {weekDays.map((day) => {
-                  const dateKey = toDateKey(day)
-                  return (
-                    <DayColumn
-                      key={dateKey}
-                      dateKey={dateKey}
-                      date={day}
-                      tasks={columns.get(dateKey) ?? []}
-                      isLoading={isLoading}
-                      onRequestAddTask={setAddTaskDateKey}
-                      onToggleComplete={handleToggleComplete}
-                      onToggleSubtask={(taskId, subtaskId, completed) => void updateSubtaskItem(taskId, subtaskId, { completed })}
-                      onAddSubtask={(taskId, title) => void addSubtask(taskId, title)}
-                      onOpenDetail={(task) => setSelectedTaskId(task.id)}
-                      onOpenFocus={handleOpenFocus}
-                    />
-                  )
-                })}
-              </div>
-
-              <DragOverlay>
-                {activeTask ? (
-                  <TaskCard
-                    task={activeTask}
-                    onToggleComplete={() => {}}
-                    onToggleSubtask={() => {}}
-                    onAddSubtask={() => {}}
-                    onOpenDetail={() => {}}
-                    onOpenFocus={() => {}}
-                    isOverlay
-                  />
-                ) : null}
-              </DragOverlay>
-            </DndContext>
-          </div>
-        </div>
-      ) : (
-        // Sunsama-style daily view: a single-day task column, hourly time-blocking grid next to
-        // it. Dragging a task from the queue (or an already-placed block) onto the grid time-
-        // boxes it. Below md there's no room for both side by side, so the queue becomes a
-        // slide-out drawer over the grid instead (see isDesktop above).
-        <div className="flex min-h-0 flex-1 gap-4 px-3 py-3 md:px-4">
-          <TimeBoxing
-            date={new Date()}
-            tasks={todayTasks}
-            onChange={(taskId, changes) => void updateTask(taskId, changes)}
-            // On mobile the drawer covers the grid.
-            onPickUp={() => setMobileQueueOpen(false)}
-          >
-            {isDesktop && (
-              <div className="w-full max-w-sm shrink-0 border-r border-border pr-4">
-                <TodayColumn
-                  date={new Date()}
-                  tasks={todayTasks}
-                  isLoading={isLoading}
-                  onRequestAddTask={() => setAddTaskDateKey(todayDateKey)}
-                  onToggleComplete={handleToggleComplete}
-                  onToggleSubtask={(taskId, subtaskId, completed) => void updateSubtaskItem(taskId, subtaskId, { completed })}
-                  onAddSubtask={(taskId, title) => void addSubtask(taskId, title)}
-                  onOpenDetail={(task) => setSelectedTaskId(task.id)}
-                  onOpenFocus={handleOpenFocus}
+                Today
+              </button>
+            </div>
+            {viewMode === 'week' ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => setWeekAnchor((d) => subWeeks(d, 1))}
+                  aria-label="Previous week"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
+                  {`${format(weekDays[0], 'MMM d')} – ${format(weekDays[6], 'MMM d, yyyy')}`}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => setWeekAnchor((d) => addWeeks(d, 1))}
+                  aria-label="Next week"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <DatePickerButton
+                  value={toDateKey(weekAnchor)}
+                  onChange={(dateKey) => setWeekAnchor(parseISO(dateKey))}
+                  showLabel={false}
+                  ariaLabel="Jump to date"
+                  className="ml-1"
                 />
-              </div>
+              </>
+            ) : (
+              // Today mode has nothing to page through - the week-nav controls would just sit
+              // disabled, wasting space that's scarce on mobile - so only the date itself shows.
+              <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
+                {format(new Date(), 'EEEE, MMM d, yyyy')}
+              </span>
             )}
-            <TimelineGrid
+            {!isDesktop && viewMode === 'today' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1.5 px-2.5 text-xs"
+                onClick={() => setMobileQueueOpen(true)}
+              >
+                <ListChecks className="h-3.5 w-3.5" />
+                Tasks
+              </Button>
+            )}
+            {weekHasToday && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-1 h-7 gap-1.5 px-2.5 text-xs text-primary hover:text-primary"
+                onClick={() => {
+                  setExecutionInitialTaskId(null)
+                  setExecutionModeOpen(true)
+                }}
+                disabled={!executionQueueOpen}
+              >
+                <Zap className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Execution Mode</span>
+              </Button>
+            )}
+          </div>
+        </PageHeader>
+
+        {viewMode === 'week' ? (
+          <div className="flex min-h-0 flex-1 gap-3 px-3 py-3 md:px-4">
+            <div className="min-w-0 flex-1">
+              <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+                <div className="grid h-full grid-cols-1 gap-3 overflow-x-auto sm:grid-cols-2 lg:grid-cols-7">
+                  {weekDays.map((day) => {
+                    const dateKey = toDateKey(day)
+                    return (
+                      <DayColumn
+                        key={dateKey}
+                        dateKey={dateKey}
+                        date={day}
+                        tasks={columns.get(dateKey) ?? []}
+                        isLoading={isLoading}
+                        onRequestAddTask={requestAddTask}
+                      />
+                    )
+                  })}
+                </div>
+
+                <DragOverlay>
+                  {activeTask ? <TaskCard task={activeTask} isOverlay /> : null}
+                </DragOverlay>
+              </DndContext>
+            </div>
+          </div>
+        ) : (
+          // Sunsama-style daily view: a single-day task column, hourly time-blocking grid next to
+          // it. Dragging a task from the queue (or an already-placed block) onto the grid time-
+          // boxes it. Below md there's no room for both side by side, so the queue becomes a
+          // slide-out drawer over the grid instead (see isDesktop above).
+          <div className="flex min-h-0 flex-1 gap-4 px-3 py-3 md:px-4">
+            <TimeBoxing
               date={new Date()}
               tasks={todayTasks}
-              onOpenDetail={(task) => setSelectedTaskId(task.id)}
-              onUnschedule={(taskId) => void updateTask(taskId, NOT_BOXED)}
-            />
+              // On mobile the drawer covers the grid.
+              onPickUp={() => setMobileQueueOpen(false)}
+            >
+              {isDesktop && <div className="w-full max-w-sm shrink-0 border-r border-border pr-4">{todayQueue}</div>}
+              <TimelineGrid date={new Date()} tasks={todayTasks} />
 
-            {!isDesktop && (
-              <MobileTaskDrawer open={mobileQueueOpen} onOpenChange={setMobileQueueOpen}>
-                <TodayColumn
-                  date={new Date()}
-                  tasks={todayTasks}
-                  isLoading={isLoading}
-                  onRequestAddTask={() => {
-                    setMobileQueueOpen(false)
-                    setAddTaskDateKey(todayDateKey)
-                  }}
-                  onToggleComplete={handleToggleComplete}
-                  onToggleSubtask={(taskId, subtaskId, completed) => void updateSubtaskItem(taskId, subtaskId, { completed })}
-                  onAddSubtask={(taskId, title) => void addSubtask(taskId, title)}
-                  onOpenDetail={(task) => {
-                    setMobileQueueOpen(false)
-                    setSelectedTaskId(task.id)
-                  }}
-                  onOpenFocus={(task) => {
-                    setMobileQueueOpen(false)
-                    handleOpenFocus(task)
-                  }}
-                />
-              </MobileTaskDrawer>
-            )}
-          </TimeBoxing>
-        </div>
-      )}
+              {!isDesktop && (
+                <MobileTaskDrawer open={mobileQueueOpen} onOpenChange={setMobileQueueOpen}>
+                  {todayQueue}
+                </MobileTaskDrawer>
+              )}
+            </TimeBoxing>
+          </div>
+        )}
 
-      <TaskDetailModal
-        task={selectedTask}
-        open={selectedTaskId !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedTaskId(null)
-        }}
-        onUpdate={(id, changes) => void updateTask(id, changes)}
-        onCorrectActualMinutes={correctActualMinutes}
-        onMoveDay={(id, destDateKey) => void moveTask(id, destDateKey, columns.get(destDateKey)?.length ?? 0)}
-        onDelete={(id) => {
-          void removeTask(id)
-          setSelectedTaskId(null)
-        }}
-        onToggleComplete={handleToggleComplete}
-        onAddSubtask={(taskId, title) => void addSubtask(taskId, title)}
-        onToggleSubtask={(taskId, subtaskId, completed) => void updateSubtaskItem(taskId, subtaskId, { completed })}
-        onDeleteSubtask={(taskId, subtaskId) => void removeSubtaskItem(taskId, subtaskId)}
-        onUpdateSubtask={(taskId, subtaskId, changes) => void updateSubtaskItem(taskId, subtaskId, changes)}
-        onOpenFocus={handleOpenFocus}
-      />
+        <TaskDetailModal
+          task={selectedTask}
+          open={selectedTaskId !== null}
+          onOpenChange={(open) => {
+            if (!open) setSelectedTaskId(null)
+          }}
+        />
 
-      <NewTaskModal
-        dateKey={addTaskDateKey}
-        onOpenChange={(open) => {
-          if (!open) setAddTaskDateKey(null)
-        }}
-        onCreate={(dateKey, title, details) => void addTask(dateKey, title, details)}
-      />
+        <NewTaskModal
+          dateKey={addTaskDateKey}
+          onOpenChange={(open) => {
+            if (!open) setAddTaskDateKey(null)
+          }}
+        />
 
-      <FocusModeOverlay
-        task={focusTask}
-        onOpenChange={(open) => {
-          if (!open) setFocusTaskId(null)
-        }}
-      />
+        <FocusModeOverlay
+          task={focusTask}
+          onOpenChange={(open) => {
+            if (!open) setFocusTaskId(null)
+          }}
+        />
 
-      <ExecutionModeOverlay
-        open={executionModeOpen}
-        tasks={todayTasks}
-        initialTaskId={executionInitialTaskId}
-        onOpenChange={setExecutionModeOpen}
-        onToggleComplete={handleToggleComplete}
-        onToggleSubtask={(taskId, subtaskId, completed) => void updateSubtaskItem(taskId, subtaskId, { completed })}
-        onAddSubtask={(taskId, title) => void addSubtask(taskId, title)}
-        onUpdateNotes={(taskId, notes) => void updateTask(taskId, { description: notes })}
-      />
-    </main>
+        <ExecutionModeOverlay
+          open={executionModeOpen}
+          tasks={todayTasks}
+          initialTaskId={executionInitialTaskId}
+          onOpenChange={setExecutionModeOpen}
+        />
+      </main>
+    </TaskActionsProvider>
   )
 }
