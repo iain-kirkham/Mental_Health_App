@@ -5,7 +5,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import { format, isToday } from 'date-fns'
 import { Plus } from 'lucide-react'
-import DraggableTaskCardShell from './DraggableTaskCardShell'
+import TaskCard from './TaskCard'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { TaskResponseDTO } from '@/types'
@@ -16,24 +16,14 @@ interface DayColumnProps {
   tasks: TaskResponseDTO[]
   isLoading?: boolean
   onRequestAddTask: (dateKey: string) => void
-  onToggleComplete: (id: number, completed: boolean) => void
-  onToggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void
-  onAddSubtask: (taskId: number, title: string) => void
-  onOpenDetail: (task: TaskResponseDTO) => void
-  onOpenFocus: (task: TaskResponseDTO) => void
 }
 
 interface SortableTaskCardProps {
   task: TaskResponseDTO
-  onToggleComplete: (id: number, completed: boolean) => void
-  onToggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void
-  onAddSubtask: (taskId: number, title: string) => void
-  onOpenDetail: (task: TaskResponseDTO) => void
-  onOpenFocus: (task: TaskResponseDTO) => void
   dateKey: string
 }
 
-function SortableTaskCard({ task, dateKey, ...handlers }: SortableTaskCardProps) {
+function SortableTaskCard({ task, dateKey }: SortableTaskCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: String(task.id),
     data: { dateKey },
@@ -46,14 +36,9 @@ function SortableTaskCard({ task, dateKey, ...handlers }: SortableTaskCardProps)
   }
 
   return (
-    <DraggableTaskCardShell
-      task={task}
-      setNodeRef={setNodeRef}
-      attributes={attributes}
-      listeners={listeners}
-      style={style}
-      {...handlers}
-    />
+    <div ref={setNodeRef} style={style}>
+      <TaskCard task={task} dragHandleAttributes={attributes} dragHandleListeners={listeners} />
+    </div>
   )
 }
 
@@ -73,11 +58,6 @@ export default function DayColumn({
   tasks,
   isLoading,
   onRequestAddTask,
-  onToggleComplete,
-  onToggleSubtask,
-  onAddSubtask,
-  onOpenDetail,
-  onOpenFocus,
 }: DayColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: dateKey })
   const today = isToday(date)
@@ -135,11 +115,6 @@ export default function DayColumn({
                 key={task.id}
                 task={task}
                 dateKey={dateKey}
-                onToggleComplete={onToggleComplete}
-                onToggleSubtask={onToggleSubtask}
-                onAddSubtask={onAddSubtask}
-                onOpenDetail={onOpenDetail}
-                onOpenFocus={onOpenFocus}
               />
             ))}
           </SortableContext>

@@ -9,15 +9,11 @@ import { cn } from '@/lib/utils'
 import { priorityDotClass } from '@/lib/task-priority'
 import { useChannelColor } from '@/hooks/useChannelColor'
 import { useTaskRun } from '@/timer/useRun'
+import { useTaskActions } from '@/tasks/taskActions'
 import type { TaskResponseDTO } from '@/types'
 
 interface TaskCardProps {
   task: TaskResponseDTO
-  onToggleComplete: (id: number, completed: boolean) => void
-  onToggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void
-  onAddSubtask: (taskId: number, title: string) => void
-  onOpenDetail: (task: TaskResponseDTO) => void
-  onOpenFocus?: (task: TaskResponseDTO) => void
   dragHandleAttributes?: DraggableAttributes
   dragHandleListeners?: DraggableSyntheticListeners
   isOverlay?: boolean
@@ -37,15 +33,11 @@ const CHECKED_DONE = 'data-[state=checked]:bg-status-done data-[state=checked]:b
 
 export default function TaskCard({
   task,
-  onToggleComplete,
-  onToggleSubtask,
-  onAddSubtask,
-  onOpenDetail,
-  onOpenFocus,
   dragHandleAttributes,
   dragHandleListeners,
   isOverlay,
 }: TaskCardProps) {
+  const { setTaskCompletion, updateSubtask, addSubtask, openDetail, openFocus } = useTaskActions()
   const [addingSubtask, setAddingSubtask] = useState(false)
   const [subtaskTitle, setSubtaskTitle] = useState('')
 
@@ -69,7 +61,7 @@ export default function TaskCard({
     event.preventDefault()
     event.stopPropagation()
     if (!subtaskTitle.trim()) return
-    onAddSubtask(task.id, subtaskTitle)
+    addSubtask(task.id, subtaskTitle)
     setSubtaskTitle('')
   }
 
@@ -77,9 +69,9 @@ export default function TaskCard({
     <div
       role="button"
       tabIndex={0}
-      onClick={() => onOpenDetail(task)}
+      onClick={() => openDetail(task)}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') onOpenDetail(task)
+        if (event.key === 'Enter') openDetail(task)
       }}
       className={cn(
         'group flex cursor-pointer flex-col gap-1 rounded-md border bg-card p-2.5 shadow-sm transition-all duration-300 ease-in-out hover:shadow-md',
@@ -153,7 +145,7 @@ export default function TaskCard({
             >
               <Checkbox
                 checked={subtask.completed}
-                onCheckedChange={(checked) => onToggleSubtask(task.id, subtask.id, checked === true)}
+                onCheckedChange={(checked) => updateSubtask(task.id, subtask.id, { completed: checked === true })}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => event.stopPropagation()}
                 className={cn('h-3.5 w-3.5 rounded-full', CHECKED_DONE)}
@@ -177,7 +169,7 @@ export default function TaskCard({
                 onChange={(event) => setSubtaskTitle(event.target.value)}
                 onPointerDown={(event) => event.stopPropagation()}
                 onBlur={() => {
-                  if (subtaskTitle.trim()) onAddSubtask(task.id, subtaskTitle)
+                  if (subtaskTitle.trim()) addSubtask(task.id, subtaskTitle)
                   setSubtaskTitle('')
                   setAddingSubtask(false)
                 }}
@@ -212,18 +204,18 @@ export default function TaskCard({
       <div className="flex items-center gap-2 pt-1">
         <Checkbox
           checked={task.completed}
-          onCheckedChange={(checked) => onToggleComplete(task.id, checked === true)}
+          onCheckedChange={(checked) => setTaskCompletion(task.id, checked === true)}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
           className={cn('rounded-full', CHECKED_DONE)}
         />
-        {onOpenFocus && !task.completed && (
+        {!task.completed && (
           <button
             type="button"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation()
-              onOpenFocus(task)
+              openFocus(task)
             }}
             className="rounded-sm p-1 text-muted-foreground opacity-0 hover:bg-muted/50 hover:text-lavender group-hover:opacity-100"
             aria-label="Start focus session"

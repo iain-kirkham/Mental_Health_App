@@ -12,9 +12,10 @@ import {
 } from '@dnd-kit/core'
 import { TIMELINE_DROPPABLE_ID } from '@/components/today/TimelineGrid'
 import { useChannelColor } from '@/hooks/useChannelColor'
-import { placeAt, stretchBy, type TimeBoxChanges } from '@/lib/time-box'
+import { placeAt, stretchBy } from '@/lib/time-box'
 import { parseDragId } from '@/lib/timeline-drag-ids'
 import { cn } from '@/lib/utils'
+import { useTaskActions } from '@/tasks/taskActions'
 import type { TaskResponseDTO } from '@/types'
 
 /** Same normal-border category coloring as TaskCard and the timeline blocks. */
@@ -35,7 +36,6 @@ function DragGhost({ task }: { task: TaskResponseDTO }) {
 interface TimeBoxingProps {
   date: Date
   tasks: TaskResponseDTO[]
-  onChange: (taskId: number, changes: TimeBoxChanges) => void
   /** A Task was picked up, so the grid needs to be visible to drop it on. */
   onPickUp: () => void
   children: ReactNode
@@ -43,7 +43,8 @@ interface TimeBoxingProps {
 
 /** Lets the Tasks in the TodayColumn and TimelineGrid inside it be dragged onto the grid, moved
  * around it and resized. */
-export default function TimeBoxing({ date, tasks, onChange, onPickUp, children }: TimeBoxingProps) {
+export default function TimeBoxing({ date, tasks, onPickUp, children }: TimeBoxingProps) {
+  const { updateTask } = useTaskActions()
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
   const [draggedTask, setDraggedTask] = useState<TaskResponseDTO | null>(null)
   const findTask = (id: number) => tasks.find((task) => task.id === id) ?? null
@@ -63,13 +64,13 @@ export default function TimeBoxing({ date, tasks, onChange, onPickUp, children }
 
     if (kind === 'resize') {
       const changes = stretchBy(task, delta.y)
-      if (changes) onChange(taskId, changes)
+      if (changes) updateTask(taskId, changes)
       return
     }
 
     const dropped = active.rect.current.translated
     if (over?.id !== TIMELINE_DROPPABLE_ID || !dropped) return
-    onChange(taskId, placeAt(task, dropped.top - over.rect.top, date))
+    updateTask(taskId, placeAt(task, dropped.top - over.rect.top, date))
   }
 
   return (

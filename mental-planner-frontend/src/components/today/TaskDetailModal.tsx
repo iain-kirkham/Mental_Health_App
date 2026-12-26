@@ -19,36 +19,14 @@ import { cn, formatDuration } from '@/lib/utils'
 import { timer } from '@/timer/timer'
 import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
 import { replan } from '@/lib/time-box'
-import type { SubtaskResponseDTO, TaskPriority, TaskResponseDTO } from '@/types'
+import { useTaskActions } from '@/tasks/taskActions'
+import type { SubtaskResponseDTO, TaskResponseDTO } from '@/types'
 
 interface TaskDetailModalProps {
   task: TaskResponseDTO | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onUpdate: (
-    id: number,
-    changes: {
-      title?: string
-      description?: string | null
-      category?: string | null
-      plannedMinutes?: number | null
-      priority?: TaskPriority
-      startTime?: string | null
-      endTime?: string | null
-    }
-  ) => void
-  onCorrectActualMinutes: (id: number, minutes: number) => void
-  onMoveDay: (id: number, destDateKey: string) => void
-  onDelete: (id: number) => void
-  onToggleComplete: (id: number, completed: boolean) => void
-  onAddSubtask: (taskId: number, title: string) => void
-  onToggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void
-  onDeleteSubtask: (taskId: number, subtaskId: number) => void
-  onUpdateSubtask: (taskId: number, subtaskId: number, changes: { title?: string; plannedMinutes?: number | null }) => void
-  onOpenFocus?: (task: TaskResponseDTO) => void
 }
-
-type TaskDetailFormProps = Omit<TaskDetailModalProps, 'open' | 'onOpenChange' | 'task'> & { task: TaskResponseDTO }
 
 function formatLiveTime(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60)
@@ -193,19 +171,18 @@ function SubtaskRow({
   )
 }
 
-function TaskDetailForm({
-  task,
-  onUpdate,
-  onCorrectActualMinutes,
-  onMoveDay,
-  onDelete,
-  onToggleComplete,
-  onAddSubtask,
-  onToggleSubtask,
-  onDeleteSubtask,
-  onUpdateSubtask,
-  onOpenFocus,
-}: TaskDetailFormProps) {
+function TaskDetailForm({ task, onClose }: { task: TaskResponseDTO; onClose: () => void }) {
+  const {
+    updateTask,
+    correctActualMinutes,
+    moveTask,
+    removeTask,
+    setTaskCompletion,
+    addSubtask,
+    updateSubtask,
+    removeSubtask,
+    openFocus,
+  } = useTaskActions()
   const { focus: focusSession, stopwatch, liveActualSeconds, defaultMinutes } = useTaskRun(task)
   const isTimerRunning = stopwatch?.running ?? false
 
@@ -236,7 +213,7 @@ function TaskDetailForm({
 
   const handleTitleBlur = () => {
     const trimmed = title.trim()
-    if (trimmed && trimmed !== task.title) onUpdate(task.id, { title: trimmed })
+    if (trimmed && trimmed !== task.title) updateTask(task.id, { title: trimmed })
   }
 
   const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -245,19 +222,19 @@ function TaskDetailForm({
 
   const handleDescriptionBlur = () => {
     const next = description.trim() || null
-    if (next !== task.description) onUpdate(task.id, { description: next })
+    if (next !== task.description) updateTask(task.id, { description: next })
   }
 
   const commitCategory = () => {
     setEditingCategory(false)
     const next = category.trim() || null
-    if (next !== task.category) onUpdate(task.id, { category: next })
+    if (next !== task.category) updateTask(task.id, { category: next })
   }
 
   const handleAddSubtask = (event: FormEvent) => {
     event.preventDefault()
     if (!subtaskTitle.trim()) return
-    onAddSubtask(task.id, subtaskTitle)
+    addSubtask(task.id, subtaskTitle)
     setSubtaskTitle('')
   }
 
@@ -293,22 +270,20 @@ function TaskDetailForm({
         </div>
 
         <div className="flex items-center gap-1">
-          {onOpenFocus && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:text-lavender"
-              onClick={() => onOpenFocus(task)}
-            >
-              <Expand className="h-3.5 w-3.5" />
-              Focus
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:text-lavender"
+            onClick={() => openFocus(task)}
+          >
+            <Expand className="h-3.5 w-3.5" />
+            Focus
+          </Button>
 
-          <PriorityPicker value={task.priority} onChange={(priority) => onUpdate(task.id, { priority })} />
+          <PriorityPicker value={task.priority} onChange={(priority) => updateTask(task.id, { priority })} />
 
-          <DatePickerButton value={task.scheduledDate} onChange={(dateKey) => onMoveDay(task.id, dateKey)} />
+          <DatePickerButton value={task.scheduledDate} onChange={(dateKey) => moveTask(task.id, dateKey)} />
 
           <Button
             type="button"
@@ -328,7 +303,7 @@ function TaskDetailForm({
         <div className="flex items-center gap-3">
           <Checkbox
             checked={task.completed}
-            onCheckedChange={(checked) => onToggleComplete(task.id, checked === true)}
+            onCheckedChange={(checked) => setTaskCompletion(task.id, checked === true)}
             className={cn('h-6 w-6 rounded-full', CHECKED_DONE)}
           />
           <input
@@ -424,13 +399,13 @@ function TaskDetailForm({
           <DurationField
             label="Actual"
             minutes={task.actualMinutes}
-            onSave={(minutes) => onCorrectActualMinutes(task.id, minutes)}
+            onSave={(minutes) => correctActualMinutes(task.id, minutes)}
             liveDisplay={liveActualSeconds !== null ? formatLiveTime(liveActualSeconds) : null}
           />
           <DurationField
             label="Planned"
             minutes={task.plannedMinutes ?? 0}
-            onSave={(minutes) => onUpdate(task.id, replan(task, minutes))}
+            onSave={(minutes) => updateTask(task.id, replan(task, minutes))}
           />
           <Button
             type="button"
@@ -455,9 +430,9 @@ function TaskDetailForm({
             <SubtaskRow
               key={subtask.id}
               subtask={subtask}
-              onToggle={(completed) => onToggleSubtask(task.id, subtask.id, completed)}
-              onDelete={() => onDeleteSubtask(task.id, subtask.id)}
-              onUpdate={(changes) => onUpdateSubtask(task.id, subtask.id, changes)}
+              onToggle={(completed) => updateSubtask(task.id, subtask.id, { completed })}
+              onDelete={() => removeSubtask(task.id, subtask.id)}
+              onUpdate={(changes) => updateSubtask(task.id, subtask.id, changes)}
             />
           ))}
           <form onSubmit={handleAddSubtask}>
@@ -465,7 +440,7 @@ function TaskDetailForm({
               value={subtaskTitle}
               onChange={(event) => setSubtaskTitle(event.target.value)}
               onBlur={() => {
-                if (subtaskTitle.trim()) onAddSubtask(task.id, subtaskTitle)
+                if (subtaskTitle.trim()) addSubtask(task.id, subtaskTitle)
                 setSubtaskTitle('')
               }}
               placeholder="+ Add subtask"
@@ -498,7 +473,10 @@ function TaskDetailForm({
           variant="ghost"
           size="sm"
           className="gap-1.5 text-xs text-muted-foreground hover:text-destructive"
-          onClick={() => onDelete(task.id)}
+          onClick={() => {
+            removeTask(task.id)
+            onClose()
+          }}
         >
           <Trash2 className="h-3.5 w-3.5" />
           Delete
@@ -508,11 +486,11 @@ function TaskDetailForm({
   )
 }
 
-export default function TaskDetailModal({ task, open, onOpenChange, ...formProps }: TaskDetailModalProps) {
+export default function TaskDetailModal({ task, open, onOpenChange }: TaskDetailModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6 sm:p-8">
-        {task && <TaskDetailForm key={task.id} task={task} {...formProps} />}
+        {task && <TaskDetailForm key={task.id} task={task} onClose={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )

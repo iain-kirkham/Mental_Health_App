@@ -6,8 +6,9 @@ import { format, isToday } from 'date-fns'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useChannelColor } from '@/hooks/useChannelColor'
-import { GRID_HOURS, GRID_START_HOUR, HOUR_HEIGHT, layoutOf, offsetOf } from '@/lib/time-box'
+import { GRID_HOURS, GRID_START_HOUR, HOUR_HEIGHT, layoutOf, NOT_BOXED, offsetOf } from '@/lib/time-box'
 import { makeGridId, makeResizeId } from '@/lib/timeline-drag-ids'
+import { useTaskActions } from '@/tasks/taskActions'
 import type { TaskResponseDTO } from '@/types'
 
 export const TIMELINE_DROPPABLE_ID = 'timeline-grid'
@@ -20,19 +21,16 @@ function formatHourLabel(hour: number) {
 interface TimelineGridProps {
   date: Date
   tasks: TaskResponseDTO[]
-  onOpenDetail: (task: TaskResponseDTO) => void
-  onUnschedule?: (taskId: number) => void
 }
 
 interface TimelineBlockProps {
   task: TaskResponseDTO
   top: number
   height: number
-  onOpenDetail: (task: TaskResponseDTO) => void
-  onUnschedule?: (taskId: number) => void
 }
 
-function TimelineBlock({ task, top, height, onOpenDetail, onUnschedule }: TimelineBlockProps) {
+function TimelineBlock({ task, top, height }: TimelineBlockProps) {
+  const { openDetail, updateTask } = useTaskActions()
   const start = new Date(task.startTime!)
   const end = new Date(task.endTime!)
   const channelColor = useChannelColor(task.category)
@@ -77,7 +75,7 @@ function TimelineBlock({ task, top, height, onOpenDetail, onUnschedule }: Timeli
           moveIsDragging && 'z-20 opacity-60 shadow-lg'
         )}
       >
-        <button type="button" onClick={() => onOpenDetail(task)} className="block w-full text-left">
+        <button type="button" onClick={() => openDetail(task)} className="block w-full text-left">
           <span
             className={cn('block truncate text-xs font-medium leading-tight text-foreground', task.completed && 'line-through')}
           >
@@ -87,20 +85,18 @@ function TimelineBlock({ task, top, height, onOpenDetail, onUnschedule }: Timeli
             {format(start, 'h:mm a')} – {format(end, 'h:mm a')}
           </span>
         </button>
-        {onUnschedule && (
-          <button
-            type="button"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation()
-              onUnschedule(task.id)
-            }}
-            className="absolute right-1 top-1 rounded-sm p-0.5 text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground group-hover:opacity-100"
-            aria-label="Remove from schedule"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        )}
+        <button
+          type="button"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            updateTask(task.id, NOT_BOXED)
+          }}
+          className="absolute right-1 top-1 rounded-sm p-0.5 text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground group-hover:opacity-100"
+          aria-label="Remove from schedule"
+        >
+          <X className="h-3 w-3" />
+        </button>
       </div>
 
       <div
@@ -117,7 +113,7 @@ function TimelineBlock({ task, top, height, onOpenDetail, onUnschedule }: Timeli
   )
 }
 
-export default function TimelineGrid({ date, tasks, onOpenDetail, onUnschedule }: TimelineGridProps) {
+export default function TimelineGrid({ date, tasks }: TimelineGridProps) {
   const gridHeight = GRID_HOURS * HOUR_HEIGHT
   const { setNodeRef, isOver } = useDroppable({ id: TIMELINE_DROPPABLE_ID })
 
@@ -153,13 +149,7 @@ export default function TimelineGrid({ date, tasks, onOpenDetail, onUnschedule }
           if (!layout) return null
 
           return (
-            <TimelineBlock
-              key={task.id}
-              task={task}
-              {...layout}
-              onOpenDetail={onOpenDetail}
-              onUnschedule={onUnschedule}
-            />
+            <TimelineBlock key={task.id} task={task} {...layout} />
           )
         })}
       </div>
