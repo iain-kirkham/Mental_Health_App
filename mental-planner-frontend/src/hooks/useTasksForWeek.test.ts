@@ -153,6 +153,39 @@ describe("moving a Task", () => {
   });
 });
 
+describe("a day outside the loaded week", () => {
+  const LATER = "2027-01-04";
+  // Tasks this page can't see, as they'd be if added or arranged while that week was open.
+  const alreadyThere = [0, 1, 40];
+
+  it("gets a moved Task at its end", async () => {
+    const { api, result } = await openPlanner([task({ id: 1 })]);
+    api.updateTask.mockImplementation(async (id, changes) => task({ id, ...changes }));
+    api.reorderTasks.mockResolvedValue([]);
+    act(() => result.current.moveTask(1, LATER));
+    await waitFor(() => expect(result.current.tasks).toEqual([]));
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalled());
+    const { scheduledDate, sortOrder } = api.updateTask.mock.calls[0][1];
+    expect(scheduledDate).toBe(LATER);
+    expect(sortOrder).toBeGreaterThan(Math.max(...alreadyThere));
+    expect(api.reorderTasks).not.toHaveBeenCalled();
+  });
+
+  it("gets a new Task at its end, in a position the backend can store", async () => {
+    const { api, result } = await openPlanner([]);
+    api.createTask.mockImplementation(async (request) => task({ id: 7, ...request }));
+    act(() => {
+      result.current.addTask(LATER, "New");
+      result.current.addTask(LATER, "Straight after");
+    });
+    await waitFor(() => expect(api.createTask).toHaveBeenCalledTimes(2));
+    const { sortOrder } = api.createTask.mock.calls[0][0];
+    expect(sortOrder).toBeGreaterThan(Math.max(...alreadyThere));
+    expect(api.createTask.mock.calls[1][0].sortOrder).toBeGreaterThan(sortOrder);
+    expect(Number.isInteger(sortOrder) && sortOrder < 2 ** 31 - 1).toBe(true);
+  });
+});
+
 describe("changes that couldn't be sent before the page was closed", () => {
   const offline = new TypeError("Failed to fetch");
 
