@@ -4,26 +4,28 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X, Plus } from "lucide-react";
 
+const MAX_FACTOR_LENGTH = 50;
 const COMMON_FACTORS = ["Work", "Sleep", "Exercise", "Social", "Nutrition", "Weather"];
 
 type Props = {
   factors: string[];
   setFactors: (f: string[]) => void;
-  newFactor: string;
-  setNewFactor: (s: string) => void;
-  showFactorInput: boolean;
-  setShowFactorInput: (b: boolean) => void;
   isSubmitting: boolean;
-  formErrors: { newFactor?: string };
 };
 
-export default function FactorsSection({ factors, setFactors, newFactor, setNewFactor, showFactorInput, setShowFactorInput, isSubmitting, formErrors }: Props) {
+export default function FactorsSection({ factors, setFactors, isSubmitting }: Props) {
+  const [newFactor, setNewFactor] = useState('');
+  const [showFactorInput, setShowFactorInput] = useState(false);
   const [addError, setAddError] = useState<string>();
 
   const handleAdd = () => {
     const trimmed = newFactor.trim();
     if (!trimmed) {
       setAddError('Type a factor (e.g. Sleep) and press Add.');
+      return;
+    }
+    if (trimmed.length > MAX_FACTOR_LENGTH) {
+      setAddError(`Keep custom factors under ${MAX_FACTOR_LENGTH} characters.`);
       return;
     }
     if (factors.includes(trimmed)) {
@@ -72,7 +74,7 @@ export default function FactorsSection({ factors, setFactors, newFactor, setNewF
           </Button>
         </div>
       )}
-      {(addError || formErrors.newFactor) && <p className="text-sm text-destructive mt-2">{addError || formErrors.newFactor}</p>}
+      {addError && <p className="text-sm text-destructive mt-2">{addError}</p>}
     </div>
   );
 }
