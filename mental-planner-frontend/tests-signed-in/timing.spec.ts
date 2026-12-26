@@ -64,6 +64,7 @@ test('deleting a Task while it is being timed keeps the time without a Task', as
     .toEqual([expect.objectContaining({ source: 'STOPWATCH', minutes: 7, taskId: null })]);
 
   await page.goto('/focus/history');
+  await page.getByRole('button', { name: 'All entries' }).click();
   const run = page.getByRole('listitem').filter({ hasText: '7 minute stopwatch run' }).filter({ hasText: 'No Task' }).first();
   await expect(run).toBeVisible();
   await page.getByRole('button', { name: 'Focus sessions' }).click();
@@ -90,6 +91,11 @@ test('a finished Focus session is saved with its reflection and listed in the hi
     .poll(async () => (await savedEntries(page)).filter((entry) => entry.taskId === id))
     .toEqual([expect.objectContaining({ source: 'FOCUS', minutes: 10, score: 4, notes: 'Phone in another room' })]);
   await page.goto('/focus/history');
+  const row = page.getByRole('listitem').filter({ hasText: 'Study chapter three' });
+  await expect(row).toContainText('10m, no estimate');
+  await row.getByRole('button').click();
+  await expect(row).toContainText('Phone in another room');
+  await page.getByRole('button', { name: 'All entries' }).click();
   const session = page.getByRole('listitem').filter({ hasText: 'Phone in another room' });
   await expect(session).toContainText('10 minute focus session');
   await expect(session).toContainText('Study chapter three');

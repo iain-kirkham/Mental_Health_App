@@ -7,7 +7,7 @@ import { format, isToday } from 'date-fns'
 import { Plus } from 'lucide-react'
 import TaskCard from './TaskCard'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn, formatHoursAndMinutes } from '@/lib/utils'
 import type { TaskResponseDTO } from '@/types'
 
 interface DayColumnProps {
@@ -44,14 +44,6 @@ function SortableTaskCard({ task, dateKey }: SortableTaskCardProps) {
 
 const WORKLOAD_WARN_MINUTES = 8 * 60
 
-function formatWorkload(minutes: number) {
-  const hours = Math.floor(minutes / 60)
-  const mins = minutes % 60
-  if (hours === 0) return `${mins}m`
-  if (mins === 0) return `${hours}h`
-  return `${hours}h ${mins}m`
-}
-
 export default function DayColumn({
   dateKey,
   date,
@@ -80,7 +72,7 @@ export default function DayColumn({
               overloaded ? 'bg-destructive/15 text-destructive' : 'text-muted-foreground/70'
             )}
           >
-            {formatWorkload(workloadMinutes)}
+            {formatHoursAndMinutes(workloadMinutes)}
           </span>
         )}
       </div>

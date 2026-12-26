@@ -1,8 +1,9 @@
-import React, { useSyncExternalStore } from "react";
+import React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { useInBrowser } from "@/hooks/useInBrowser";
 import { CalendarIcon, Clock } from "lucide-react";
 
 type Props = {
@@ -14,11 +15,9 @@ type Props = {
   formatDate: (d: Date | undefined) => string;
 };
 
-const subscribeToNothing = () => () => {};
-
 export default function DateTimePickers({ date, setDate, time, setTime, isSubmitting, formatDate }: Props) {
   // The server's clock and time zone aren't the user's, so leave these blank until the browser is in charge.
-  const inBrowser = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  const inBrowser = useInBrowser();
 
   return (
     <div className="flex gap-2 flex-1">

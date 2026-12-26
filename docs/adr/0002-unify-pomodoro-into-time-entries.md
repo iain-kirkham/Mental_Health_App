@@ -7,7 +7,7 @@ Status: proposed
 This is the first piece of the planned Sunsama-style time-tracking rework (per-day Actual-time history across all tasks, not just per-task). The other two pieces, tracked here rather than as separate ADRs since they follow from the same decision:
 
 - **Server-tracked timer sessions**, closing the gap left by [ADR 0001](./0001-actual-minutes-checkpoint-stays-client-trusted.md): the client currently computes and sends an absolute `actualMinutes` total for stopwatch/focus runs, which can race a concurrent manual entry. Once `PomodoroSession`'s standalone start/end record is gone, a session's start needs a new home — an explicit server-side timer session (start/pause/resume/stop) is that home, and lets the server reconcile against manual entries at persist time instead of trusting a client-computed total.
-- **A per-day, cross-task Actual-time view** — `TimeEntryService.getTimeEntries` is scoped to a single task today; the day view needs a new cross-task, date-ranged query so all `TaskTimeEntry` rows (stopwatch, focus, manual) for a given day show up in one place, matching the Sunsama-style history the user wants.
+- **A per-day, cross-task Actual-time view** (built: the Day view on the Time history page) — `TimeEntryService.getTimeEntries` is scoped to a single task today; the day view needs a new cross-task, date-ranged query so all `TaskTimeEntry` rows (stopwatch, focus, manual) for a given day show up in one place, matching the Sunsama-style history the user wants.
 
 ## Considered options
 
