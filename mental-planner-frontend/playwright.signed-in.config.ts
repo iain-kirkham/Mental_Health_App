@@ -2,6 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 import { API_URL, APP_URL, AUTH_FILE } from './tests-signed-in/environment';
 
+/** A time zone where it is now between 12:00 and 13:00. The tests move the clock forward, and the
+ * planner rightly shows another day once that passes midnight. */
+function middayTimeZone() {
+  const hoursAhead = 12 - new Date().getUTCHours();
+  // These zones are named the other way round: Etc/GMT-3 is three hours ahead.
+  return `Etc/GMT${hoursAhead > 0 ? '-' : '+'}${Math.abs(hoursAhead)}`;
+}
+
 /**
  * Signed-in end-to-end tests: a real Clerk sign-in, the real backend, and a throwaway database.
  *
@@ -21,6 +29,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: APP_URL,
+    timezoneId: middayTimeZone(),
     trace: 'retain-on-failure',
   },
 
