@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Service class for managing TaskTimeEntry records, scoped to the authenticated user - and
@@ -66,6 +69,30 @@ public class TimeEntryService {
     }
 
     /**
+     * Converts entries belonging to the authenticated user to response DTOs, with their tasks'
+     * titles batch-fetched.
+     */
+    private List<TaskTimeEntryResponseDTO> withTaskTitles(List<TaskTimeEntry> entries) {
+        List<TaskTimeEntryResponseDTO> dtos = taskTimeEntryMapper.toResponseDTOList(entries);
+        List<Long> taskIds = entries.stream().map(TaskTimeEntry::getTaskId).filter(Objects::nonNull).distinct().toList();
+        if (taskIds.isEmpty()) {
+            return dtos;
+        }
+
+        Map<Long, String> titlesById = taskRepository
+                .findByIdInAndUserId(taskIds, authenticationContext.getCurrentUserId()).stream()
+                .collect(Collectors.toMap(Task::getId, Task::getTitle));
+        dtos.stream()
+                .filter(dto -> dto.getTaskId() != null)
+                .forEach(dto -> dto.setTaskTitle(titlesById.get(dto.getTaskId())));
+        return dtos;
+    }
+
+    private TaskTimeEntryResponseDTO withTaskTitle(TaskTimeEntry entry) {
+        return withTaskTitles(List.of(entry)).get(0);
+    }
+
+    /**
      * Retrieves all time entries logged against a task owned by the authenticated user,
      * most recent day first.
      *
@@ -76,7 +103,7 @@ public class TimeEntryService {
     public List<TaskTimeEntryResponseDTO> getTimeEntriesForTask(Long taskId) {
         taskService.assertOwnedByCurrentUser(taskId);
         String userId = authenticationContext.getCurrentUserId();
-        return taskTimeEntryMapper.toResponseDTOList(
+        return withTaskTitles(
                 taskTimeEntryRepository.findByTaskIdAndUserIdOrderByEntryDateDescCreatedAtDesc(taskId, userId));
     }
 
@@ -90,7 +117,7 @@ public class TimeEntryService {
      */
     public List<TaskTimeEntryResponseDTO> getTimeEntries(LocalDate from, LocalDate to) {
         String userId = authenticationContext.getCurrentUserId();
-        return taskTimeEntryMapper.toResponseDTOList(
+        return withTaskTitles(
                 taskTimeEntryRepository.findByUserIdAndEntryDateBetweenOrderByEntryDateDescCreatedAtDesc(
                         userId, from, to));
     }
@@ -121,7 +148,7 @@ public class TimeEntryService {
             taskRepository.save(task);
         }
 
-        return taskTimeEntryMapper.toResponseDTO(saved);
+        return withTaskTitle(saved);
     }
 
     /**
@@ -141,7 +168,7 @@ public class TimeEntryService {
         entry.setEnergyRating(requestDTO.getEnergyRating());
         entry.setNotes(requestDTO.getNotes());
         TaskTimeEntry updated = taskTimeEntryRepository.save(entry);
-        return taskTimeEntryMapper.toResponseDTO(updated);
+        return withTaskTitle(updated);
     }
 
     /**

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Expand, History, ListChecks, Pause, Pencil, Play, Plus, Square, Timer as TimerIcon, Trash2, X, Zap } from 'lucide-react'
+import { Expand, History, ListChecks, Pause, Play, Square, Trash2, X, Zap } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -14,13 +14,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import DatePickerButton from './DatePickerButton'
 import PriorityPicker from './PriorityPicker'
 import CategoryColorPicker from './CategoryColorPicker'
-import { cn } from '@/lib/utils'
+import TaskTimeHistory from '@/components/time/TaskTimeHistory'
+import { cn, formatDuration } from '@/lib/utils'
 import { timer } from '@/timer/timer'
 import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
-import useTaskTimeEntries from '@/hooks/useTaskTimeEntries'
-import { getScoreEmoji } from '@/lib/focus-format'
 import { replan } from '@/lib/time-box'
-import type { SubtaskResponseDTO, TaskPriority, TaskResponseDTO, TaskTimeEntryResponseDTO } from '@/types'
+import type { SubtaskResponseDTO, TaskPriority, TaskResponseDTO } from '@/types'
 
 interface TaskDetailModalProps {
   task: TaskResponseDTO | null
@@ -50,13 +49,6 @@ interface TaskDetailModalProps {
 }
 
 type TaskDetailFormProps = Omit<TaskDetailModalProps, 'open' | 'onOpenChange' | 'task'> & { task: TaskResponseDTO }
-
-function formatDuration(minutes: number) {
-  if (minutes <= 0) return '0:00'
-  const hours = Math.floor(minutes / 60)
-  const mins = minutes % 60
-  return `${hours}:${String(mins).padStart(2, '0')}`
-}
 
 function formatLiveTime(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60)
@@ -197,121 +189,6 @@ function SubtaskRow({
       >
         <X className="h-3 w-3" />
       </Button>
-    </div>
-  )
-}
-
-function groupEntriesByDate(entries: TaskTimeEntryResponseDTO[]) {
-  const groups = new Map<string, TaskTimeEntryResponseDTO[]>()
-  for (const entry of entries) {
-    const list = groups.get(entry.entryDate) ?? []
-    list.push(entry)
-    groups.set(entry.entryDate, list)
-  }
-  // Entries already arrive most-recent-day-first from the API, and Map preserves insertion order.
-  return Array.from(groups.entries())
-}
-
-function todayDateKey() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-
-function TimeHistoryPanel({ taskId }: { taskId: number }) {
-  const { entries, isLoading, addManualEntry, isAddingManualEntry, deleteEntry, isDeletingEntryId } =
-    useTaskTimeEntries(taskId)
-  const [manualDate, setManualDate] = useState(todayDateKey)
-  const [manualMinutes, setManualMinutes] = useState('')
-  const [manualNote, setManualNote] = useState('')
-
-  const handleAddManual = (event: FormEvent) => {
-    event.preventDefault()
-    const minutes = Math.max(0, Number(manualMinutes) || 0)
-    if (minutes <= 0) return
-    addManualEntry({ entryDate: manualDate, minutes, notes: manualNote.trim() || null })
-    setManualMinutes('')
-    setManualNote('')
-  }
-
-  const grouped = groupEntriesByDate(entries)
-
-  return (
-    <div className="ml-9 space-y-3 rounded-md border border-border/50 bg-muted/20 p-3">
-      <form onSubmit={handleAddManual} className="flex flex-wrap items-end gap-2">
-        <div className="flex flex-col gap-0.5">
-          <label className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Date</label>
-          <Input
-            type="date"
-            value={manualDate}
-            onChange={(event) => setManualDate(event.target.value)}
-            className="h-7 w-36 border-none bg-muted/50 px-1.5 text-xs shadow-none focus-visible:ring-1"
-          />
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <label className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Minutes</label>
-          <Input
-            type="number"
-            min={1}
-            value={manualMinutes}
-            onChange={(event) => setManualMinutes(event.target.value)}
-            placeholder="0"
-            className="h-7 w-20 border-none bg-muted/50 px-1.5 text-right text-xs shadow-none focus-visible:ring-1"
-          />
-        </div>
-        <Input
-          value={manualNote}
-          onChange={(event) => setManualNote(event.target.value)}
-          placeholder="Optional note"
-          className="h-7 min-w-[120px] flex-1 border-none bg-muted/50 px-1.5 text-xs shadow-none focus-visible:ring-1"
-        />
-        <Button type="submit" size="sm" variant="secondary" className="h-7 gap-1 text-xs" disabled={isAddingManualEntry}>
-          <Plus className="h-3 w-3" />
-          Add
-        </Button>
-      </form>
-
-      {isLoading ? (
-        <p className="text-xs text-muted-foreground">Loading history...</p>
-      ) : grouped.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No time logged yet.</p>
-      ) : (
-        <div className="space-y-2">
-          {grouped.map(([date, dayEntries]) => (
-            <div key={date}>
-              <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{date}</p>
-              <ul className="mt-1 space-y-1">
-                {dayEntries.map((entry) => (
-                  <li key={entry.id} className="flex items-center gap-2 text-xs">
-                    {entry.source === 'MANUAL' ? (
-                      <Pencil className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    ) : entry.source === 'FOCUS' ? (
-                      <Zap className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    ) : (
-                      <TimerIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    )}
-                    <span className="font-mono tabular-nums">{formatDuration(entry.minutes)}</span>
-                    {entry.score != null && (
-                      <span aria-hidden="true">{getScoreEmoji(entry.score)}</span>
-                    )}
-                    {entry.notes && <span className="truncate text-muted-foreground">{entry.notes}</span>}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="ml-auto h-5 w-5 shrink-0"
-                      onClick={() => deleteEntry(entry.id)}
-                      disabled={isDeletingEntryId === entry.id}
-                      aria-label="Delete time entry"
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
@@ -569,7 +446,7 @@ function TaskDetailForm({
       </div>
 
       {/* Time history */}
-      {showHistory && <TimeHistoryPanel taskId={task.id} />}
+      {showHistory && <TaskTimeHistory taskId={task.id} />}
 
       {/* Inline subtasks */}
       {showSubtasks && (

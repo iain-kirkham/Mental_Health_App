@@ -16,6 +16,8 @@ public class TaskTimeEntryResponseDTO {
 
     private Long id;
     private Long taskId;
+    /** The Task's current title. Null if the entry has no Task. */
+    private String taskTitle;
     private Instant startedAt;
     private Instant endedAt;
     private int minutes;

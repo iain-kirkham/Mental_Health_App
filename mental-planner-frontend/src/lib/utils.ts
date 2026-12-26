@@ -18,3 +18,9 @@ export function formatDateTime(dateTime: string | null): string {
     minute: '2-digit',
   })
 }
+
+/** Minutes as h:mm. */
+export function formatDuration(minutes: number): string {
+  if (minutes <= 0) return '0:00'
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
+}
