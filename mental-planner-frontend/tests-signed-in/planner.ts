@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { TaskResponseDTO, TaskTimeEntryResponseDTO } from '../src/types';
+import type { MoodEntryResponseDTO, TaskResponseDTO, TaskTimeEntryResponseDTO } from '../src/types';
 import { API_URL } from './environment';
 
 /** Opens the planner on today's Tasks, with a clock the test can move forward. */
@@ -53,4 +53,8 @@ export async function savedTasksToday(page: Page) {
 
 export async function savedEntries(page: Page) {
   return (await get<TaskTimeEntryResponseDTO[]>(page, '/api/time-entries?from=1970-01-01&to=2999-12-31')) ?? [];
+}
+
+export async function savedMoodEntries(page: Page) {
+  return (await get<MoodEntryResponseDTO[]>(page, '/api/mood')) ?? [];
 }

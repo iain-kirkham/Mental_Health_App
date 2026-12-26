@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -14,14 +14,19 @@ type Props = {
   formatDate: (d: Date | undefined) => string;
 };
 
+const subscribeToNothing = () => () => {};
+
 export default function DateTimePickers({ date, setDate, time, setTime, isSubmitting, formatDate }: Props) {
+  // The server's clock and time zone aren't the user's, so leave these blank until the browser is in charge.
+  const inBrowser = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+
   return (
     <div className="flex gap-2 flex-1">
       <Popover>
         <PopoverTrigger asChild>
           <Button variant="outline" className="flex justify-start items-center flex-1" disabled={isSubmitting} aria-label="Select date">
             <CalendarIcon className="mr-2 h-4 w-4 flex-shrink-0" />
-            <span className="truncate">{formatDate(date)}</span>
+            <span className="truncate">{inBrowser ? formatDate(date) : "Pick a date"}</span>
           </Button>
         </PopoverTrigger>
           <PopoverContent
@@ -37,7 +42,7 @@ export default function DateTimePickers({ date, setDate, time, setTime, isSubmit
         <PopoverTrigger asChild>
           <Button variant="outline" className="flex justify-start items-center flex-1" disabled={isSubmitting} aria-label="Select time">
             <Clock className="mr-2 h-4 w-4 flex-shrink-0" />
-            <span className="truncate">{time}</span>
+            <span className="truncate">{inBrowser ? time : "--:--"}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="p-4 w-auto">

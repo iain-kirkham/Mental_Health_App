@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { onlineManager } from '@tanstack/react-query'
 import { useIsMutating } from '@tanstack/react-query'
 import { WifiOff } from 'lucide-react'
+import { useWaitingMoodEntries } from '@/mood/useMoodJournal'
 import { changeQueue } from '@/tasks/changeQueue'
 
 function subscribe(callback: () => void) {
@@ -28,7 +29,7 @@ export default function OfflineIndicator() {
     changeQueue.pending,
     changeQueue.pendingOnServerRender
   )
-  const queuedChanges = useIsMutating() + taskChanges.length
+  const queuedChanges = useIsMutating() + taskChanges.length + useWaitingMoodEntries().length
 
   if (isOnline) return null
 

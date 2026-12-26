@@ -10,6 +10,7 @@ import {
 import { Navbar } from '@/components/Navbar'
 import { ThemeProvider } from '@/components/theme-provider'
 import { FocusReflection } from '@/components/focus/FocusReflection'
+import { MoodStoreBridge } from '@/components/MoodStoreBridge'
 import { TaskStoreBridge } from '@/components/TaskStoreBridge'
 import { TimerStoreBridge } from '@/components/TimerStoreBridge'
 import { QueryProvider } from '@/components/QueryProvider'
@@ -45,6 +46,7 @@ export default function RootLayout({
             <QueryProvider>
               <TaskStoreBridge />
               <TimerStoreBridge />
+              <MoodStoreBridge />
               <Navbar />
               {children}
               <FocusReflection />

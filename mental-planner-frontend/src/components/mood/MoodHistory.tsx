@@ -1,59 +1,20 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
-import { useAuth } from '@clerk/nextjs'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { getMoodEntries, deleteMoodEntry } from '@/lib/mood-api'
-import { toFriendlyMessage } from '@/lib/connectivity'
 import { formatDateTime } from '@/lib/utils'
 import { MOOD_OPTIONS } from '@/components/mood/MoodSelector'
-import type { MoodEntryResponseDTO } from '@/types'
+import { useMoodEntries, useWaitingMoodEntries } from '@/mood/useMoodJournal'
+import type { MoodEntryCreationDTO } from '@/types'
 
 function getMoodOption(score: number) {
   return MOOD_OPTIONS.find((option) => option.value === score)
 }
 
 export default function MoodHistory() {
-  const { getToken } = useAuth()
-  const [entries, setEntries] = useState<MoodEntryResponseDTO[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [errorMessage, setErrorMessage] = useState('')
-  const [isDeletingId, setIsDeletingId] = useState<number | null>(null)
-
-  useEffect(() => {
-    const loadEntries = async () => {
-      setIsLoading(true)
-      setErrorMessage('')
-      try {
-        const loadedEntries = await getMoodEntries(getToken)
-        const sorted = [...loadedEntries].sort(
-          (a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()
-        )
-        setEntries(sorted)
-      } catch (error) {
-        setErrorMessage(toFriendlyMessage(error, 'Unable to load mood entries.'))
-      } finally {
-        setIsLoading(false)
-      }
-    }
-
-    void loadEntries()
-  }, [])
-
-  const handleDelete = async (id: number) => {
-    setIsDeletingId(id)
-    setErrorMessage('')
-    try {
-      await deleteMoodEntry(id, getToken)
-      setEntries((currentEntries) => currentEntries.filter((entry) => entry.id !== id))
-    } catch (error) {
-      setErrorMessage(toFriendlyMessage(error, 'Unable to delete mood entry.'))
-    } finally {
-      setIsDeletingId(null)
-    }
-  }
+  const { entries, isLoading, errorMessage, deleteEntry, deletingId } = useMoodEntries()
+  const waiting = [...useWaitingMoodEntries()].reverse()
 
   return (
     <Card>
@@ -70,66 +31,79 @@ export default function MoodHistory() {
           </p>
         ) : null}
 
+        {waiting.length > 0 && (
+          <ul className="space-y-3" aria-label="Not saved yet">
+            {waiting.map((entry) => (
+              <MoodRow key={entry.dateTime} entry={entry}>
+                <Badge variant="outline">Not saved yet</Badge>
+              </MoodRow>
+            ))}
+          </ul>
+        )}
+
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Loading entries...</p>
         ) : entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No entries yet. Log a mood to start your journal.
-          </p>
+          waiting.length === 0 && !errorMessage && (
+            <p className="text-sm text-muted-foreground">No entries yet. Log a mood to start your journal.</p>
+          )
         ) : (
           <ul className="space-y-3">
-            {entries.map((entry) => {
-              const moodOption = getMoodOption(entry.moodScore)
-              return (
-                <li
-                  key={entry.id}
-                  className="rounded-md border border-border p-4 space-y-2"
+            {entries.map((entry) => (
+              <MoodRow key={entry.id} entry={entry}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => deleteEntry(entry.id)}
+                  disabled={deletingId === entry.id}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-2xl" aria-hidden="true">
-                        {moodOption?.icon}
-                      </span>
-                      <div>
-                        <p className="text-sm font-medium text-foreground">
-                          {moodOption?.label ?? `Mood: ${entry.moodScore}`}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDateTime(entry.dateTime)}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDelete(entry.id)}
-                      disabled={isDeletingId === entry.id}
-                    >
-                      {isDeletingId === entry.id ? 'Deleting...' : 'Delete'}
-                    </Button>
-                  </div>
-
-                  {entry.factors && entry.factors.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {entry.factors.map((factor) => (
-                        <Badge key={factor} variant="secondary">
-                          {factor}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {entry.notes ? (
-                    <p className="text-sm text-foreground whitespace-pre-wrap">
-                      {entry.notes}
-                    </p>
-                  ) : null}
-                </li>
-              )
-            })}
+                  {deletingId === entry.id ? 'Deleting...' : 'Delete'}
+                </Button>
+              </MoodRow>
+            ))}
           </ul>
         )}
       </CardContent>
     </Card>
+  )
+}
+
+function MoodRow({ entry, children }: { entry: MoodEntryCreationDTO; children: React.ReactNode }) {
+  const moodOption = getMoodOption(entry.moodScore)
+  return (
+    <li className="rounded-md border border-border p-4 space-y-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl" aria-hidden="true">
+            {moodOption?.icon}
+          </span>
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              {moodOption?.label ?? `Mood: ${entry.moodScore}`}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {formatDateTime(entry.dateTime)}
+            </p>
+          </div>
+        </div>
+        {children}
+      </div>
+
+      {entry.factors && entry.factors.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {entry.factors.map((factor) => (
+            <Badge key={factor} variant="secondary">
+              {factor}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+
+      {entry.notes ? (
+        <p className="text-sm text-foreground whitespace-pre-wrap">
+          {entry.notes}
+        </p>
+      ) : null}
+    </li>
   )
 }
