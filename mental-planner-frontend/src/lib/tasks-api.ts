@@ -1,5 +1,4 @@
-import { API_ENDPOINTS, authenticatedFetch, NotSignedInError } from "@/lib/api-config";
-import { isNetworkError } from "@/lib/connectivity";
+import { request, requestList, type GetToken } from "@/lib/backend";
 import type {
   SubtaskRequestDTO,
   SubtaskResponseDTO,
@@ -11,333 +10,59 @@ import type {
   TimeEntryReflectionRequestDTO,
 } from "@/types";
 
-/** An error reply from the backend, for callers that need to know which. */
-export class HttpError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-  }
-}
+const TASKS = "/api/tasks";
+const TIME_ENTRIES = "/api/time-entries";
 
-/** Signed out for now, asked to slow down, or a server that is down or restarting. */
-const TEMPORARY_STATUSES = [401, 408, 429, 502, 503, 504];
+export const getTasksForDate = (date: string, getToken: GetToken) =>
+  requestList<TaskResponseDTO>(`${TASKS}?date=${date}`, getToken, "Failed to load tasks");
 
-/** Whether a request failed for a reason that should pass, rather than being refused. */
-export function canRetryLater(error: unknown): boolean {
-  return (
-    isNetworkError(error) ||
-    error instanceof NotSignedInError ||
-    (error instanceof HttpError && TEMPORARY_STATUSES.includes(error.status))
-  );
-}
+export const getTasksForDateRange = (startDate: string, endDate: string, getToken: GetToken) =>
+  requestList<TaskResponseDTO>(`${TASKS}?startDate=${startDate}&endDate=${endDate}`, getToken, "Failed to load tasks");
 
-export async function getTasksForDate(
-  date: string,
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO[]> {
-  const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}?date=${date}`, { method: 'GET' }, getToken);
+export const getTaskById = (id: number, getToken: GetToken) =>
+  request<TaskResponseDTO>(`${TASKS}/${id}`, getToken, { failure: "Failed to load task" });
 
-  if (response.status === 204) {
-    return [];
-  }
+export const createTask = (task: TaskRequestDTO, getToken: GetToken) =>
+  request<TaskResponseDTO>(TASKS, getToken, { method: "POST", body: task, failure: "Failed to create task" });
 
-  if (!response.ok) {
-    throw new HttpError(`Failed to load tasks (${response.status})`, response.status);
-  }
+export const updateTask = (id: number, task: TaskRequestDTO, getToken: GetToken) =>
+  request<TaskResponseDTO>(`${TASKS}/${id}`, getToken, { method: "PUT", body: task, failure: "Failed to update task" });
 
-  return (await response.json()) as TaskResponseDTO[];
-}
+export const updateCompletion = (id: number, completed: boolean, getToken: GetToken) =>
+  request<TaskResponseDTO>(`${TASKS}/${id}/completion`, getToken, { method: "PUT", body: { completed }, failure: "Failed to update task" });
 
-export async function getTasksForDateRange(
-  startDate: string,
-  endDate: string,
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO[]> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.tasks}?startDate=${startDate}&endDate=${endDate}`,
-    { method: 'GET' },
-    getToken
-  );
+export const updateActualMinutes = (id: number, actualMinutes: number, getToken: GetToken) =>
+  request<TaskResponseDTO>(`${TASKS}/${id}/actual-minutes`, getToken, { method: "PUT", body: { actualMinutes }, failure: "Failed to save tracked time" });
 
-  if (response.status === 204) {
-    return [];
-  }
+export const reorderTasks = (items: TaskReorderItemDTO[], getToken: GetToken) =>
+  request<TaskResponseDTO[]>(`${TASKS}/reorder`, getToken, { method: "PUT", body: items, failure: "Failed to reorder tasks" });
 
-  if (!response.ok) {
-    throw new HttpError(`Failed to load tasks (${response.status})`, response.status);
-  }
+export const deleteTask = (id: number, getToken: GetToken) =>
+  request(`${TASKS}/${id}`, getToken, { method: "DELETE", failure: "Failed to delete task" });
 
-  return (await response.json()) as TaskResponseDTO[];
-}
+export const archiveTask = (id: number, getToken: GetToken) =>
+  request<TaskResponseDTO>(`${TASKS}/${id}/archive`, getToken, { method: "PUT", failure: "Failed to archive task" });
 
-export async function getTaskById(
-  id: number,
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO> {
-  const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/${id}`, { method: 'GET' }, getToken);
+export const createSubtask = (taskId: number, subtask: SubtaskRequestDTO, getToken: GetToken) =>
+  request<SubtaskResponseDTO>(`${TASKS}/${taskId}/subtasks`, getToken, { method: "POST", body: subtask, failure: "Failed to add subtask" });
 
-  if (!response.ok) {
-    throw new HttpError(`Failed to load task (${response.status})`, response.status);
-  }
+export const updateSubtask = (taskId: number, subtaskId: number, subtask: SubtaskRequestDTO, getToken: GetToken) =>
+  request<SubtaskResponseDTO>(`${TASKS}/${taskId}/subtasks/${subtaskId}`, getToken, { method: "PUT", body: subtask, failure: "Failed to update subtask" });
 
-  return (await response.json()) as TaskResponseDTO;
-}
+export const deleteSubtask = (taskId: number, subtaskId: number, getToken: GetToken) =>
+  request(`${TASKS}/${taskId}/subtasks/${subtaskId}`, getToken, { method: "DELETE", failure: "Failed to delete subtask" });
 
-export async function createTask(
-  task: TaskRequestDTO,
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO> {
-  const response = await authenticatedFetch(API_ENDPOINTS.tasks, { method: 'POST', body: JSON.stringify(task) }, getToken);
+export const getTaskTimeEntries = (taskId: number, getToken: GetToken) =>
+  requestList<TaskTimeEntryResponseDTO>(`${TASKS}/${taskId}/time-entries`, getToken, "Failed to load time entries");
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to create task (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
+export const getTimeEntriesInRange = (from: string, to: string, getToken: GetToken) =>
+  requestList<TaskTimeEntryResponseDTO>(`${TIME_ENTRIES}?from=${from}&to=${to}`, getToken, "Failed to load time entries");
 
-  return (await response.json()) as TaskResponseDTO;
-}
+export const logTimeEntry = (entry: TaskTimeEntryRequestDTO, getToken: GetToken) =>
+  request<TaskTimeEntryResponseDTO>(TIME_ENTRIES, getToken, { method: "POST", body: entry, failure: "Failed to log time entry" });
 
-export async function updateTask(
-  id: number,
-  task: TaskRequestDTO,
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO> {
-  const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/${id}`, { method: 'PUT', body: JSON.stringify(task) }, getToken);
+export const updateTimeEntryReflection = (entryId: number, reflection: TimeEntryReflectionRequestDTO, getToken: GetToken) =>
+  request<TaskTimeEntryResponseDTO>(`${TIME_ENTRIES}/${entryId}`, getToken, { method: "PATCH", body: reflection, failure: "Failed to save session reflection" });
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to update task (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as TaskResponseDTO;
-}
-
-export async function updateCompletion(
-  id: number,
-  completed: boolean,
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.tasks}/${id}/completion`,
-    { method: 'PUT', body: JSON.stringify({ completed }) },
-    getToken
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to update task (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as TaskResponseDTO;
-}
-
-export async function updateActualMinutes(
-  id: number,
-  actualMinutes: number,
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.tasks}/${id}/actual-minutes`,
-    { method: 'PUT', body: JSON.stringify({ actualMinutes }) },
-    getToken
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to save tracked time (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as TaskResponseDTO;
-}
-
-export async function reorderTasks(
-  items: TaskReorderItemDTO[],
-  getToken: () => Promise<string | null>
-): Promise<TaskResponseDTO[]> {
-  const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/reorder`, { method: 'PUT', body: JSON.stringify(items) }, getToken);
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to reorder tasks (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as TaskResponseDTO[];
-}
-
-export async function deleteTask(id: number, getToken: () => Promise<string | null>): Promise<void> {
-  const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/${id}`, { method: 'DELETE' }, getToken);
-
-  if (!response.ok) {
-    throw new HttpError(`Failed to delete task (${response.status})`, response.status);
-  }
-}
-
-export async function archiveTask(id: number, getToken: () => Promise<string | null>): Promise<TaskResponseDTO> {
-  const response = await authenticatedFetch(`${API_ENDPOINTS.tasks}/${id}/archive`, { method: 'PUT' }, getToken);
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to archive task (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as TaskResponseDTO;
-}
-
-export async function createSubtask(
-  taskId: number,
-  subtask: SubtaskRequestDTO,
-  getToken: () => Promise<string | null>
-): Promise<SubtaskResponseDTO> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.tasks}/${taskId}/subtasks`,
-    { method: 'POST', body: JSON.stringify(subtask) },
-    getToken
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to add subtask (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as SubtaskResponseDTO;
-}
-
-export async function updateSubtask(
-  taskId: number,
-  subtaskId: number,
-  subtask: SubtaskRequestDTO,
-  getToken: () => Promise<string | null>
-): Promise<SubtaskResponseDTO> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.tasks}/${taskId}/subtasks/${subtaskId}`,
-    { method: 'PUT', body: JSON.stringify(subtask) },
-    getToken
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to update subtask (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as SubtaskResponseDTO;
-}
-
-export async function deleteSubtask(
-  taskId: number,
-  subtaskId: number,
-  getToken: () => Promise<string | null>
-): Promise<void> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.tasks}/${taskId}/subtasks/${subtaskId}`,
-    { method: 'DELETE' },
-    getToken
-  );
-
-  if (!response.ok) {
-    throw new HttpError(`Failed to delete subtask (${response.status})`, response.status);
-  }
-}
-
-export async function getTaskTimeEntries(
-  taskId: number,
-  getToken: () => Promise<string | null>
-): Promise<TaskTimeEntryResponseDTO[]> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.tasks}/${taskId}/time-entries`,
-    { method: 'GET' },
-    getToken
-  );
-
-  if (response.status === 204) {
-    return [];
-  }
-
-  if (!response.ok) {
-    throw new HttpError(`Failed to load time entries (${response.status})`, response.status);
-  }
-
-  return (await response.json()) as TaskTimeEntryResponseDTO[];
-}
-
-export async function getTimeEntriesInRange(
-  from: string,
-  to: string,
-  getToken: () => Promise<string | null>
-): Promise<TaskTimeEntryResponseDTO[]> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.timeEntries}?from=${from}&to=${to}`,
-    { method: 'GET' },
-    getToken
-  );
-
-  if (response.status === 204) {
-    return [];
-  }
-
-  if (!response.ok) {
-    throw new HttpError(`Failed to load time entries (${response.status})`, response.status);
-  }
-
-  return (await response.json()) as TaskTimeEntryResponseDTO[];
-}
-
-export async function logTimeEntry(
-  entry: TaskTimeEntryRequestDTO,
-  getToken: () => Promise<string | null>
-): Promise<TaskTimeEntryResponseDTO> {
-  const response = await authenticatedFetch(
-    API_ENDPOINTS.timeEntries,
-    { method: 'POST', body: JSON.stringify(entry) },
-    getToken
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to log time entry (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as TaskTimeEntryResponseDTO;
-}
-
-export async function updateTimeEntryReflection(
-  entryId: number,
-  reflection: TimeEntryReflectionRequestDTO,
-  getToken: () => Promise<string | null>
-): Promise<TaskTimeEntryResponseDTO> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.timeEntries}/${entryId}`,
-    { method: 'PATCH', body: JSON.stringify(reflection) },
-    getToken
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.message || `Failed to save session reflection (${response.status})`;
-    throw new HttpError(message, response.status);
-  }
-
-  return (await response.json()) as TaskTimeEntryResponseDTO;
-}
-
-export async function deleteTimeEntry(
-  entryId: number,
-  getToken: () => Promise<string | null>
-): Promise<void> {
-  const response = await authenticatedFetch(
-    `${API_ENDPOINTS.timeEntries}/${entryId}`,
-    { method: 'DELETE' },
-    getToken
-  );
-
-  if (!response.ok) {
-    throw new HttpError(`Failed to delete time entry (${response.status})`, response.status);
-  }
-}
+export const deleteTimeEntry = (entryId: number, getToken: GetToken) =>
+  request(`${TIME_ENTRIES}/${entryId}`, getToken, { method: "DELETE", failure: "Failed to delete time entry" });

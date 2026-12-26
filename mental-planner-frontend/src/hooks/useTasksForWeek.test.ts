@@ -6,8 +6,7 @@ import type { TaskResponseDTO } from "@/types";
 
 vi.mock("@/lib/tasks-api", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/tasks-api")>();
-  const mocked = Object.fromEntries(Object.keys(original).map((name) => [name, vi.fn()]));
-  return { ...mocked, HttpError: original.HttpError, canRetryLater: original.canRetryLater };
+  return Object.fromEntries(Object.keys(original).map((name) => [name, vi.fn()]));
 });
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@clerk/nextjs", () => {

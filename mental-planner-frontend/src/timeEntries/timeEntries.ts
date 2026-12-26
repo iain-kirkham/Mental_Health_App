@@ -1,10 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { isGone, type GetToken } from "@/lib/backend";
 import * as api from "@/lib/tasks-api";
 import { taskCache } from "@/tasks/taskCache";
 import type { RunEntry } from "@/timer/runSaves";
 import type { TaskTimeEntryResponseDTO, TimeEntryReflectionRequestDTO } from "@/types";
-
-type GetToken = () => Promise<string | null>;
 
 export type ManualEntry = { taskId: number; entryDate: string; minutes: number; notes: string | null };
 
@@ -81,7 +80,7 @@ export function timeEntryStore(queryClient: QueryClient, getToken: GetToken) {
       try {
         await api.deleteTimeEntry(entryId, getToken);
       } catch (error) {
-        if (!(error instanceof api.HttpError && error.status === 404)) throw error;
+        if (!isGone(error)) throw error;
       }
       queryClient.setQueriesData<TaskTimeEntryResponseDTO[]>({ queryKey: [TIME_ENTRIES] }, (entries) =>
         entries?.filter((entry) => entry.id !== entryId)

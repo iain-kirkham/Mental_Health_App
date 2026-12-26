@@ -1,5 +1,5 @@
 import { keysStartingWith, readItem, readJson, removeItem, withLock, writeItem } from "@/lib/browserStorage";
-import { canRetryLater } from "@/lib/tasks-api";
+import { canRetryLater } from "@/lib/backend";
 
 /** Where an outbox's items are saved. The app connects an HTTP adapter; tests connect their own. */
 export interface OutboxServer<Item> {

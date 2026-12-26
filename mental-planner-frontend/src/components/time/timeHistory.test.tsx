@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import TaskTimeHistory from "./TaskTimeHistory";
 import TimeHistory from "./TimeHistory";
+import { HttpError } from "@/lib/backend";
 import * as api from "@/lib/tasks-api";
 import type { TaskTimeEntryResponseDTO } from "@/types";
 
@@ -65,7 +66,7 @@ it("takes a deleted entry off every screen, even if it was already gone", async 
   show(<TimeHistory key="all" />, <TaskTimeHistory key="task" taskId={1} />);
   expect(await screen.findAllByRole("button", { name: "Delete time entry" })).toHaveLength(2);
   stored = stored.filter((it) => it.id !== 1);
-  server.deleteTimeEntry.mockRejectedValueOnce(new api.HttpError("Not found", 404));
+  server.deleteTimeEntry.mockRejectedValueOnce(new HttpError("Not found", 404));
   fireEvent.click((await screen.findAllByRole("button", { name: "Delete" }))[0]);
 
   await waitFor(() => expect(screen.getAllByRole("button", { name: "Delete time entry" })).toHaveLength(1));

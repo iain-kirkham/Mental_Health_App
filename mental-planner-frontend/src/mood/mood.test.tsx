@@ -13,7 +13,7 @@ vi.mock("@/lib/mood-api", () => ({
 }));
 
 const server = vi.mocked(api);
-let HttpError: typeof import("@/lib/tasks-api").HttpError;
+let HttpError: typeof import("@/lib/backend").HttpError;
 let account: string | null | undefined;
 let stored: MoodEntryResponseDTO[];
 /** What happens to an entry the browser sends. */
@@ -26,7 +26,7 @@ async function openPage() {
   const [{ default: MoodForm }, { default: MoodHistory }, { MoodStoreBridge }] = await Promise.all([
     import("@/components/mood/MoodForm"), import("@/components/mood/MoodHistory"), import("@/components/MoodStoreBridge"),
   ]);
-  ({ HttpError } = await import("@/lib/tasks-api"));
+  ({ HttpError } = await import("@/lib/backend"));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const page = () => (
     <QueryClientProvider client={client}>
