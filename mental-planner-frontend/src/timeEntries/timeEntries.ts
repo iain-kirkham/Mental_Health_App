@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { isGone, type GetToken } from "@/lib/backend";
 import * as api from "@/lib/tasks-api";
 import { taskCache } from "@/tasks/taskCache";
-import type { RunEntry } from "@/timer/runSaves";
+import type { RunEntry } from "@/timer/oldSaves";
 import type { TaskTimeEntryResponseDTO, TimeEntryReflectionRequestDTO } from "@/types";
 
 export type ManualEntry = { taskId: number; entryDate: string; minutes: number; notes: string | null };
@@ -41,7 +41,8 @@ export function timeEntryStore(queryClient: QueryClient, getToken: GetToken) {
       queryFn: () => api.getTimeEntriesInRange(FIRST_DAY, LAST_DAY, getToken),
     }),
 
-    /** Records a Run that has ended, and resolves to its entry's id. Its minutes are already in the
+    /** For Runs left by the previous version only: the server records them itself now.
+     * Records a Run that has ended, and resolves to its entry's id. Its minutes are already in the
      * Task's Actual minutes. */
     logRun: async (run: RunEntry): Promise<number> => {
       const created = await api.logTimeEntry({ ...run, notes: null, score: null, energyRating: null }, getToken);

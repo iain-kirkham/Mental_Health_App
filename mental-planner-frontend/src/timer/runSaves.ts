@@ -1,184 +1,177 @@
-import type { TimeEntrySource } from "@/types";
 import { keysStartingWith, readItem, readJson, removeItem, withLock, writeItem } from "@/lib/browserStorage";
+import { hasOldSave, oldSavedMinutes, sendOldSaves, type OldTimerServer } from "./oldSaves";
 
 /**
- * Gets each Run's time to the server exactly once, surviving lost connections, closed pages and
- * several open tabs.
+ * Keeps this browser's Run and the server's in step, surviving lost connections, closed pages and
+ * several open tabs. The server decides what counts: see docs/adr/0003-server-tracked-runs.md.
  *
- * What should be saved is written to browser storage first (a pending save), then sent. It stays
- * there until the server has confirmed it, so it can be sent again later. What has been confirmed
- * is kept in a ledger. Only one tab sends at a time.
+ * Whatever the user does to a Run is written to browser storage first (a pending save), then sent.
+ * It stays there until the server has replied, and sending it twice is harmless. The latest replies
+ * are kept too. Only one tab talks to the server at a time.
  */
 
-export type RunEntry = {
+export type RunSource = "STOPWATCH" | "FOCUS";
+
+/** A Run as this browser last left it. */
+export type RunSave = {
+  runKey: string;
+  source: RunSource;
   taskId: number | null;
-  startedAt: string;
-  endedAt: string;
-  minutes: number;
+  lengthMinutes: number | null;
+  /** The user's own date when it started. */
   entryDate: string;
-  source: TimeEntrySource;
+  startedAt: string;
+  /** When the current unpaused stretch began; null if paused or over. */
+  runningSince: string | null;
+  /** Time from the stretches before the current one, or all of it once the Run is over. */
+  seconds: number;
+  /** When the user last did something to it. */
+  changedAt: string;
+  endedAt: string | null;
+  /** It reached its full length by itself, so what the user did elsewhere takes priority. */
+  automatic: boolean;
+  /** The last revision this browser has seen; 0 if none. */
+  revision: number;
+  /** Minutes this browser knows are in the Task's Actual minutes. */
+  alreadyCounted: number;
 };
 
-/** Where Runs are recorded. The app connects an HTTP adapter; tests connect an in-memory one.
- * Methods taking a Task throw TaskGoneError if it no longer exists. */
+/** A Run as the server has it. */
+export type ServerRun = {
+  runKey: string;
+  source: RunSource;
+  taskId: number | null;
+  lengthMinutes: number | null;
+  startedAt: string;
+  runningSince: string | null;
+  seconds: number;
+  changedAt: string;
+  endedAt: string | null;
+  /** Minutes included in the Task's Actual minutes. */
+  countedMinutes: number;
+  /** The TaskTimeEntry it left, if any. */
+  entryId: number | null;
+  revision: number;
+};
+
+/** Where Runs are kept. The app connects an HTTP adapter; tests connect an in-memory one. */
 export interface TimerServer {
   /** Who is signed in, or null if nobody is or it isn't known yet. */
   userId: string | null;
-  getActualMinutes(taskId: number): Promise<number>;
-  setActualMinutes(taskId: number, actualMinutes: number): Promise<void>;
-  /** Resolves to the new entry's id. */
-  logEntry(entry: RunEntry): Promise<number>;
-  /** The id of an entry already logged for the same Run, if there is one. */
-  findEntry(entry: RunEntry): Promise<number | null>;
+  /** Resolves to the Run as it now stands, which may not be how it was sent. */
+  saveRun(save: RunSave): Promise<ServerRun>;
+  /** The Run that is going or paused, whichever device started it. */
+  getCurrentRun(): Promise<ServerRun | null>;
   /** Time couldn't be saved yet. It is kept, and will be sent again. */
   saveDelayed(): void;
-  /** Another tab saved time, so anything this page has loaded may be out of date. */
+  /** Time was saved by another tab or device, so anything this page has loaded may be out of date. */
   savedElsewhere(): void;
+  /** For time left by the previous version. */
+  old: OldTimerServer;
 }
 
-export class TaskGoneError extends Error {}
-
-export type PendingSave = {
-  runKey: string;
+type PendingSave = {
+  save: RunSave;
   /** Whose time this is; null if it was tracked while signed out. */
   userId: string | null;
-  taskId: number | null;
-  /** The Run's whole time so far, not just what is unsaved. */
-  minutes: number;
-  /** Minutes known to be saved before this ledger existed. */
-  alreadySaved: number;
-  /** Set once the Run is over. */
-  entry: RunEntry | null;
   /** The user has been told this one is delayed. */
   reported?: boolean;
 };
 
-type LedgerEntry = {
-  runKey: string;
-  savedMinutes: number;
-  /** The Run's TaskTimeEntry is logged, so nothing more can happen to it. */
-  ended: boolean;
-  entryId?: number | null;
-  entryAttempted?: boolean;
-  /** A total that was sent without hearing back. */
-  attempt?: { total: number; minutes: number } | null;
-};
-
-export const LEDGER_KEY = "task-timer-ledger-v1";
-const PENDING_PREFIX = "task-timer-pending-v1:";
+/** The server's latest replies. */
+export const REPLIES_KEY = "task-run-replies-v1";
+const PENDING_PREFIX = "task-run-pending-v1:";
 const ANNOUNCED_KEY = "task-timer-announced-v1";
 const MAX_REMEMBERED = 20;
 
-const pendingKey = (runKey: string) => PENDING_PREFIX + runKey;
+const readPending = (runKey: string) => readJson<PendingSave>(PENDING_PREFIX + runKey);
 
-function readLedger(runKey: string): LedgerEntry {
-  const all = readJson<LedgerEntry[]>(LEDGER_KEY) ?? [];
-  return all.find((entry) => entry.runKey === runKey) ?? { runKey, savedMinutes: 0, ended: false };
+/** What the server last said about a Run. */
+export function lastReply(runKey: string): ServerRun | null {
+  return (readJson<ServerRun[]>(REPLIES_KEY) ?? []).find((reply) => reply.runKey === runKey) ?? null;
 }
 
-/** Only call while holding the save lock. */
-function writeLedger(runKey: string, changes: Partial<LedgerEntry>): void {
-  const updated = { ...readLedger(runKey), ...changes };
-  const others = (readJson<LedgerEntry[]>(LEDGER_KEY) ?? []).filter((entry) => entry.runKey !== runKey);
-  const isPending = (entry: LedgerEntry) => readItem(pendingKey(entry.runKey)) !== null;
-  const forgettable = others.filter((entry) => !isPending(entry));
-  const kept = [...others.filter(isPending), ...forgettable.slice(-MAX_REMEMBERED)];
-  writeItem(LEDGER_KEY, JSON.stringify([...kept, updated]));
+/** Returns whether it says anything new. Only call while holding the lock. */
+function rememberReply(reply: ServerRun): boolean {
+  if (JSON.stringify(lastReply(reply.runKey)) === JSON.stringify(reply)) return false;
+  const others = (readJson<ServerRun[]>(REPLIES_KEY) ?? []).filter((other) => other.runKey !== reply.runKey);
+  writeItem(REPLIES_KEY, JSON.stringify([...others, reply].slice(-MAX_REMEMBERED)));
+  return true;
 }
 
-export function savedMinutesOf(runKey: string): number {
-  return readLedger(runKey).savedMinutes;
-}
+export const hasPendingSave = (runKey: string): boolean => readPending(runKey) !== null;
 
-export function loggedEntryId(runKey: string): number | null {
-  return readLedger(runKey).entryId ?? null;
-}
-
-/** Whether a Run is over, even if some of its time is still waiting to be sent. */
+/** Whether a Run is over, even if the server hasn't heard yet. */
 export function hasEnded(runKey: string): boolean {
-  return readLedger(runKey).ended || !!readJson<PendingSave>(pendingKey(runKey))?.entry;
+  const pending = readPending(runKey);
+  return !!(pending?.save.endedAt || lastReply(runKey)?.endedAt);
 }
 
-/** Remembers a save until the server has it. Replaces the Run's earlier pending save, which it
- * includes. */
-export function addPendingSave(save: PendingSave): void {
+/** Remembers how the user left a Run until the server has it. Replaces the Run's earlier pending
+ * save, which it includes. */
+export function addPendingSave(userId: string | null, save: RunSave): void {
   // A tab that is slightly behind must not reopen a Run that is already over.
   if (hasEnded(save.runKey)) return;
-  writeItem(pendingKey(save.runKey), JSON.stringify(save));
+  writeItem(PENDING_PREFIX + save.runKey, JSON.stringify({ save, userId } satisfies PendingSave));
 }
 
-/** Sends everything pending for the signed-in user. Never rejects: what fails stays pending. */
-export function sendPendingSaves(server: TimerServer): Promise<void> {
-  return withLock("task-timer-save", async () => {
-    for (const key of keysStartingWith(PENDING_PREFIX)) {
+/**
+ * Sends everything pending for the signed-in user, then calls `follow` with the server's current Run
+ * if that is known and the user hasn't done anything newer here. With `ask`, always finds out.
+ * Never rejects: what fails stays pending.
+ */
+export async function syncRuns(server: TimerServer, follow: (run: ServerRun | null) => void, ask: boolean): Promise<void> {
+  const mine = () =>
+    keysStartingWith(PENDING_PREFIX).filter((key) => {
+      const userId = readJson<PendingSave>(key)?.userId;
+      return userId === null || userId === server.userId;
+    });
+  const isOver = (key: string) => !!readJson<PendingSave>(key)?.save.endedAt;
+
+  await sendOldSaves(server.old, server.userId);
+  await withLock("task-run-sync", async () => {
+    let current: ServerRun | null | undefined;
+    let endFailed = false;
+    // Ends go first. If the server heard of the next Run before a cancel, it would end the cancelled
+    // one itself and keep all of its time.
+    for (const key of mine().sort((a, b) => Number(isOver(b)) - Number(isOver(a)))) {
       const stored = readItem(key);
-      const save = readJson<PendingSave>(key);
-      if (!stored || !save || (save.userId !== null && save.userId !== server.userId)) continue;
-      // A newer save of the same Run may replace this one while it is being sent.
+      const pending = readJson<PendingSave>(key);
+      if (!stored || !pending) continue;
+      const { save } = pending;
+      if (endFailed && !save.endedAt) continue;
+      // The user may do something else to this Run while it is being sent.
       const unchanged = () => readItem(key) === stored;
       try {
-        await send(server, save);
+        const reply = await sendOne(server, save);
+        rememberReply(reply);
         if (unchanged()) removeItem(key);
+        if (!reply.endedAt) current = reply;
+        else if (!save.endedAt) ask = true; // it ended elsewhere, perhaps because another one started
       } catch {
-        if (save.reported) continue;
-        if (unchanged()) writeItem(key, JSON.stringify({ ...save, reported: true }));
+        if (save.endedAt) endFailed = true;
+        if (pending.reported || Math.round(save.seconds / 60) <= save.alreadyCounted) continue;
+        if (unchanged()) writeItem(key, JSON.stringify({ ...pending, reported: true }));
         server.saveDelayed();
       }
     }
+
+    if (mine().length > 0) return;
+    if (ask && server.userId !== null) {
+      try {
+        current = await server.getCurrentRun();
+      } catch {
+        return;
+      }
+      if (current && rememberReply(current)) server.savedElsewhere();
+    }
+    if (current !== undefined && mine().length === 0) follow(current);
   });
 }
 
-async function send(server: TimerServer, save: PendingSave): Promise<void> {
-  let taskId = save.taskId;
-  let failure: unknown = null;
-
-  try {
-    if (taskId !== null) await sendMinutes(server, save, taskId);
-  } catch (error) {
-    if (error instanceof TaskGoneError) taskId = null;
-    else failure = error; // still try the entry
-  }
-
-  if (save.entry) await sendEntry(server, save.runKey, { ...save.entry, taskId });
-  if (failure) throw failure;
-}
-
-async function sendMinutes(server: TimerServer, { runKey, minutes, alreadySaved }: PendingSave, taskId: number) {
-  const { savedMinutes, attempt } = readLedger(runKey);
-  let saved = Math.max(savedMinutes, alreadySaved);
-  if (minutes <= saved) return;
-
-  // Read at the last moment: any total the page holds may be stale, and time may have been added
-  // by hand since this Run began.
-  const total = await server.getActualMinutes(taskId);
-  if (attempt && total === attempt.total) {
-    // The earlier attempt did arrive; only its reply was lost.
-    saved = Math.max(saved, attempt.minutes);
-    writeLedger(runKey, { savedMinutes: saved, attempt: null });
-    if (minutes <= saved) return;
-  }
-
-  const newTotal = total + minutes - saved;
-  writeLedger(runKey, { attempt: { total: newTotal, minutes } });
-  await server.setActualMinutes(taskId, newTotal);
-  writeLedger(runKey, { savedMinutes: minutes, attempt: null });
-}
-
-async function sendEntry(server: TimerServer, runKey: string, entry: RunEntry) {
-  const { ended, entryAttempted } = readLedger(runKey);
-  if (ended) return;
-
-  let entryId = entryAttempted ? await server.findEntry(entry) : null;
-  if (entryId === null) {
-    writeLedger(runKey, { entryAttempted: true });
-    try {
-      entryId = await server.logEntry(entry);
-    } catch (error) {
-      if (!(error instanceof TaskGoneError)) throw error;
-      entryId = await server.logEntry({ ...entry, taskId: null });
-    }
-  }
-  writeLedger(runKey, { ended: true, entryId });
+async function sendOne(server: TimerServer, save: RunSave): Promise<ServerRun> {
+  if (hasOldSave(save.runKey)) throw new Error("Waiting for time saved by the previous version.");
+  return server.saveRun({ ...save, alreadyCounted: Math.max(save.alreadyCounted, oldSavedMinutes(save.runKey)) });
 }
 
 /** Runs `announce` in only one of the tabs that ask to announce this Run. */

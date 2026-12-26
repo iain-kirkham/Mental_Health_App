@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FocusReflection } from "./FocusReflection";
 import { updateTimeEntryReflection } from "@/lib/tasks-api";
-import type { TimerServer } from "@/timer/runSaves";
+import { FakeTimerServer } from "@/timer/fakeTimerServer";
 import { timer } from "@/timer/timer";
 import type { TaskTimeEntryResponseDTO } from "@/types";
 
@@ -13,22 +13,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ getToken: async () => "token" }) }));
 
 const saveReflection = vi.mocked(updateTimeEntryReflection);
-let offline = false;
-let entryCount = 0;
-
-/** Numbers the entries it is sent 1, 2, 3... */
-const server: TimerServer = {
-  userId: "user_1",
-  getActualMinutes: async () => 0,
-  setActualMinutes: async () => {},
-  logEntry: async () => {
-    if (offline) throw new TypeError("Failed to fetch");
-    return ++entryCount;
-  },
-  findEntry: async () => null,
-  saveDelayed: () => {},
-  savedElsewhere: () => {},
-};
+let server: FakeTimerServer;
 
 const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
 async function finishFocusSession() {
@@ -49,8 +34,7 @@ let close: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
-  offline = false;
-  entryCount = 0;
+  server = new FakeTimerServer();
   saveReflection.mockReset().mockResolvedValue({} as TaskTimeEntryResponseDTO);
   timer.connect(server);
   close = timer.restore();
@@ -113,7 +97,7 @@ it("keeps an answer with its own session when another completes before it is sav
 });
 
 it("keeps the answer until the session itself can be saved", async () => {
-  offline = true;
+  server.offline = true;
   await finishFocusSession();
   type(notes(), "Written offline");
   await press("Save session");
@@ -121,7 +105,7 @@ it("keeps the answer until the session itself can be saved", async () => {
   expect(notes().value).toBe("Written offline");
   expect(saveReflection).not.toHaveBeenCalled();
 
-  offline = false;
+  server.offline = false;
   await press("Save session");
   expect(saveReflection).toHaveBeenCalledWith(1, expect.objectContaining({ notes: "Written offline" }), expect.anything());
   expect(form()).toBeNull();

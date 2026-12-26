@@ -1,14 +1,17 @@
 import { create } from "zustand";
 import { format } from "date-fns";
 import { readJson, removeItem, writeItem } from "@/lib/browserStorage";
+import { hadEnded, oldSavedMinutes } from "./oldSaves";
 import {
   addPendingSave,
   announceOnce,
   hasEnded,
-  LEDGER_KEY,
-  loggedEntryId,
-  savedMinutesOf,
-  sendPendingSaves,
+  hasPendingSave,
+  lastReply,
+  REPLIES_KEY,
+  syncRuns,
+  type RunSave,
+  type ServerRun,
   type TimerServer,
 } from "./runSaves";
 
@@ -17,7 +20,8 @@ import {
  *
  * Callers say what the user did, via `timer`, and read what to show, via the hooks in ./useRun.
  * Everything else is private to this folder. The Run lives in browser storage and is shared by
- * every open tab; getting its time to the server is ./runSaves' job.
+ * every open tab, so it works offline; keeping it in step with the server, and so with the user's
+ * other devices, is ./runSaves' job.
  */
 
 export type RunKind = "stopwatch" | "focus";
@@ -36,7 +40,10 @@ export type Run = {
   segmentStartedAt: number | null;
   /** Seconds from the stretches before the current one, i.e. everything up to the last pause. */
   secondsAtLastPause: number;
+  /** Null also if that was on another device. */
   lastPausedAt: string | null;
+  /** When the user last started, paused or resumed it. */
+  changedAt: string;
   /** Minutes of this Run already included in the Task's Actual minutes. */
   savedMinutes: number;
 };
@@ -77,7 +84,7 @@ type LegacyState = {
   runKey?: string | null;
 };
 
-function migrateLegacyRun(legacy: LegacyState): Run | null {
+function migrateLegacyRun(legacy: LegacyState): Omit<Run, "changedAt"> | null {
   if (!legacy.runKey || !legacy.firstStartedAt) return null;
   const kind = legacy.mode ?? "stopwatch";
   const secondsAtLastPause = legacy.elapsedWhenPaused ?? 0;
@@ -100,19 +107,63 @@ function migrateLegacyRun(legacy: LegacyState): Run | null {
 export const useTimerState = create<TimerState>()(() => ({ run: null, elapsedSeconds: 0 }));
 
 const RUN_KEY = "task-timer-state-v1";
+const MAX_WAIT_TO_ANNOUNCE = 3000;
+
+/** Reads a Run from before the server kept them, and arranges for it to be told. */
+function adoptOldRun(version: number | undefined, state: unknown): Run | null {
+  const old = version === 1 ? (state as { run: Omit<Run, "changedAt"> | null }).run : migrateLegacyRun(state as LegacyState);
+  if (!old || hadEnded(old.key)) return null;
+  const run: Run = {
+    ...old,
+    userId: old.userId ?? null,
+    changedAt: old.segmentStartedAt === null ? (old.lastPausedAt ?? old.startedAt) : new Date(old.segmentStartedAt).toISOString(),
+    savedMinutes: Math.max(old.savedMinutes, oldSavedMinutes(old.key)),
+  };
+  storeRun(run);
+  addPendingSave(run.userId, toSave(run));
+  return run;
+}
 
 function readSharedRun(): Run | null {
   const stored = readJson<{ version?: number; state?: unknown }>(RUN_KEY);
   if (!stored?.state) return null;
-  const run = stored.version === 1 ? (stored.state as { run: Run | null }).run : migrateLegacyRun(stored.state as LegacyState);
+  const run = stored.version === 2 ? (stored.state as { run: Run }).run : adoptOldRun(stored.version, stored.state);
   if (!run || hasEnded(run.key)) return null;
-  return { ...run, userId: run.userId ?? null, savedMinutes: Math.max(run.savedMinutes, savedMinutesOf(run.key)) };
+  return { ...run, savedMinutes: Math.max(run.savedMinutes, lastReply(run.key)?.countedMinutes ?? 0) };
+}
+
+function storeRun(run: Run | null) {
+  if (run) writeItem(RUN_KEY, JSON.stringify({ version: 2, state: { run } }));
+  else removeItem(RUN_KEY);
 }
 
 function writeSharedRun(run: Run | null) {
-  if (run) writeItem(RUN_KEY, JSON.stringify({ version: 1, state: { run } }));
-  else removeItem(RUN_KEY);
+  storeRun(run);
   showSharedRun();
+}
+
+function toSave(run: Run): RunSave {
+  return {
+    runKey: run.key,
+    source: run.kind === "focus" ? "FOCUS" : "STOPWATCH",
+    taskId: run.taskId,
+    lengthMinutes: run.lengthMinutes,
+    entryDate: format(new Date(run.startedAt), "yyyy-MM-dd"),
+    startedAt: run.startedAt,
+    runningSince: run.segmentStartedAt === null ? null : new Date(run.segmentStartedAt).toISOString(),
+    seconds: run.secondsAtLastPause,
+    changedAt: run.changedAt,
+    endedAt: null,
+    automatic: false,
+    revision: lastReply(run.key)?.revision ?? 0,
+    alreadyCounted: run.savedMinutes,
+  };
+}
+
+/** The time of something the user is doing now. Always later than what they did before, even if that
+ * was on a device whose clock is ahead. */
+function actionTime(previous: Run | null): string {
+  return new Date(Math.max(Date.now(), previous ? Date.parse(previous.changedAt) + 1 : 0)).toISOString();
 }
 
 let server: TimerServer | null = null;
@@ -121,45 +172,81 @@ let open = false;
 let interval: ReturnType<typeof setInterval> | null = null;
 const completionListeners = new Set<(session: CompletedFocusSession) => void>();
 
-/** Sends whatever isn't saved yet, then shows the result. */
-async function send() {
+/** Sends whatever isn't saved yet, then shows the result. With `ask`, also checks for a Run started
+ * or changed on another device. */
+async function sync({ ask = false } = {}) {
   if (!server) return;
-  await sendPendingSaves(server);
+  await syncRuns(server, followServer, ask);
   showSharedRun();
 }
 
-/** Records a Run's first `seconds` against its Task and, once the Run is over, as one
- * TaskTimeEntry. Call before clearing the Run, so closing the page can't lose it in between. */
-function record(run: Run, seconds: number, ending: { endedAt: string; completed: boolean } | null): void {
-  const minutes = Math.round(seconds / 60);
-  if (minutes === 0) return;
-
-  addPendingSave({
-    runKey: run.key,
-    userId: run.userId,
-    taskId: run.taskId,
-    minutes,
-    alreadySaved: run.savedMinutes,
-    entry: ending && {
-      taskId: run.taskId,
-      startedAt: run.startedAt,
-      endedAt: ending.endedAt,
-      minutes,
-      entryDate: format(new Date(run.startedAt), "yyyy-MM-dd"),
-      source: run.kind === "focus" ? "FOCUS" : "STOPWATCH",
-    },
-  });
-  if (ending?.completed) {
-    const session: CompletedFocusSession = {
-      runKey: run.key,
-      savedEntryId: async () => {
-        await send();
-        return loggedEntryId(run.key);
-      },
-    };
-    announceOnce(run.key, () => completionListeners.forEach((listener) => listener(session)));
+/** Makes the server's current Run this browser's too. */
+function followServer(theirs: ServerRun | null) {
+  const mine = readSharedRun();
+  if (!theirs) {
+    storeRun(null);
+    if (mine) server?.savedElsewhere(); // it ended on another device
+    return;
   }
-  void send();
+  storeRun({
+    key: theirs.runKey,
+    userId: server?.userId ?? null,
+    kind: theirs.source === "FOCUS" ? "focus" : "stopwatch",
+    taskId: theirs.taskId,
+    lengthMinutes: theirs.lengthMinutes,
+    startedAt: theirs.startedAt,
+    segmentStartedAt: theirs.runningSince === null ? null : Date.parse(theirs.runningSince),
+    secondsAtLastPause: theirs.seconds,
+    lastPausedAt: theirs.runningSince === null ? theirs.changedAt : mine?.key === theirs.runKey ? mine.lastPausedAt : null,
+    changedAt: theirs.changedAt,
+    savedMinutes: theirs.countedMinutes,
+  });
+
+  // Its Task was deleted on another device, which interrupts it. There is nowhere left to stop it.
+  const orphan = theirs.source === "STOPWATCH" && theirs.taskId === null ? readSharedRun() : null;
+  if (orphan) {
+    end(orphan);
+    void sync();
+  }
+}
+
+/** Shows a Run as the user has just left it, and saves that. */
+function change(run: Run) {
+  addPendingSave(run.userId, toSave(run));
+  writeSharedRun(run);
+  void sync();
+}
+
+/** Ends a Run with `seconds` of time. */
+function finish(run: Run, seconds: number, endedAt: string, automatic = false) {
+  // Saved before clearing the Run, so closing the page can't lose it in between.
+  addPendingSave(run.userId, {
+    ...toSave(run),
+    runningSince: null,
+    seconds,
+    changedAt: actionTime(run),
+    endedAt,
+    // If the server hasn't heard what the user last did here, this is how it finds out.
+    automatic: automatic && !hasPendingSave(run.key),
+  });
+  writeSharedRun(null);
+}
+
+/** Asks for a reflection on a Focus session that reached its full length. */
+async function announceCompletion({ key, lengthMinutes }: Run) {
+  // It may have been paused or ended on another device. Don't wait long to find out, though.
+  await Promise.race([sync(), new Promise((resolve) => setTimeout(resolve, MAX_WAIT_TO_ANNOUNCE))]);
+  const reply = hasPendingSave(key) ? null : lastReply(key);
+  if (reply && (!reply.endedAt || reply.seconds < (lengthMinutes ?? 0) * 60)) return;
+
+  const session: CompletedFocusSession = {
+    runKey: key,
+    savedEntryId: async () => {
+      await sync();
+      return lastReply(key)?.entryId ?? null;
+    },
+  };
+  announceOnce(key, () => completionListeners.forEach((listener) => listener(session)));
 }
 
 function showSharedRun() {
@@ -182,8 +269,8 @@ function currentRun(): Run | null {
 
   // It may have finished a while ago, e.g. while the page was closed.
   const endedAt = run.segmentStartedAt + (lengthSeconds - run.secondsAtLastPause) * 1000;
-  record(run, lengthSeconds, { endedAt: new Date(endedAt).toISOString(), completed: true });
-  writeSharedRun(null);
+  finish(run, lengthSeconds, new Date(endedAt).toISOString(), true);
+  void announceCompletion(run);
   return null;
 }
 
@@ -196,14 +283,13 @@ function tick() {
  * recorded as a shorter one, without asking for a reflection. */
 function end(run: Run, at = Date.now()) {
   const endedAt = (run.segmentStartedAt === null && run.lastPausedAt) || new Date(at).toISOString();
-  record(run, elapsedOf(run, at), { endedAt, completed: false });
-  writeSharedRun(null);
+  finish(run, elapsedOf(run, at), endedAt);
 }
 
 function begin(kind: RunKind, taskId: number | null, lengthMinutes: number | null) {
   const previous = currentRun();
   if (previous) end(previous);
-  writeSharedRun({
+  change({
     key: newRunKey(),
     userId: server?.userId ?? null,
     kind,
@@ -213,6 +299,7 @@ function begin(kind: RunKind, taskId: number | null, lengthMinutes: number | nul
     segmentStartedAt: Date.now(),
     secondsAtLastPause: 0,
     lastPausedAt: null,
+    changedAt: actionTime(previous),
     savedMinutes: 0,
   });
 }
@@ -228,57 +315,56 @@ export const timer = {
   pause: () => {
     const run = currentRun();
     if (!run || run.segmentStartedAt === null) return;
-    const seconds = elapsedOf(run);
-    const paused = {
-      ...run,
-      segmentStartedAt: null,
-      secondsAtLastPause: seconds,
-      lastPausedAt: new Date().toISOString(),
-    };
-    writeSharedRun(paused);
-    record(paused, seconds, null);
+    const changedAt = actionTime(run);
+    change({ ...run, segmentStartedAt: null, secondsAtLastPause: elapsedOf(run), lastPausedAt: changedAt, changedAt });
   },
 
   resume: () => {
     const run = currentRun();
-    if (run && run.segmentStartedAt === null) writeSharedRun({ ...run, segmentStartedAt: Date.now() });
+    if (run && run.segmentStartedAt === null) change({ ...run, segmentStartedAt: Date.now(), changedAt: actionTime(run) });
   },
 
   /** Ends a Stopwatch run, keeping all of its time. Focus sessions finish by themselves. */
   stop: () => {
     const run = currentRun();
-    if (run?.kind === "stopwatch") end(run);
+    if (run?.kind === "stopwatch") {
+      end(run);
+      void sync();
+    }
   },
 
   /** A Task that may have been timed under a temporary id now has its real one. */
   taskSaved: (tempId: number, taskId: number) => {
     const run = currentRun();
     if (run?.taskId === tempId) writeSharedRun({ ...run, taskId });
-    void send(); // time saved under the temporary id has been waiting for this
+    void sync(); // time saved under the temporary id has been waiting for this
   },
 
   /** Ends the Run if it was timing this Task. */
   taskCompleted: (taskId: number) => {
     const run = currentRun();
-    if (run?.taskId === taskId) end(run);
+    if (run?.taskId === taskId) {
+      end(run);
+      void sync();
+    }
   },
 
   /** Ends the Run if it was timing this Task, keeping its time without a Task. Call once the Task
    * is really gone, with the time the user deleted it. */
   taskDeleted: (taskId: number, deletedAt: number) => {
     const run = currentRun();
-    if (run?.taskId === taskId) end({ ...run, taskId: null }, deletedAt);
+    if (run?.taskId === taskId) {
+      end({ ...run, taskId: null }, deletedAt);
+      void sync();
+    }
   },
 
   /** Ends the Run, discarding only the time since its last pause. */
   cancel: () => {
     const run = currentRun();
     if (!run) return;
-    record(run, run.secondsAtLastPause, {
-      endedAt: run.lastPausedAt ?? new Date().toISOString(),
-      completed: false,
-    });
-    writeSharedRun(null);
+    finish(run, run.secondsAtLastPause, run.lastPausedAt ?? new Date().toISOString());
+    void sync();
   },
 
   /** Called when a Focus session reaches its full length, in only one of the open tabs. */
@@ -289,25 +375,27 @@ export const timer = {
     };
   },
 
-  /** App wiring: call whenever the server may be reachable again. */
-  retrySaves: () => void send(),
+  /** App wiring: sends what isn't saved yet and checks for changes made on other devices. Call every
+   * so often, and whenever the server may be reachable again. */
+  sync: () => void sync({ ask: true }),
 
   /** App wiring: connect before restoring, and again whenever the signed-in user changes. */
   connect: (adapter: TimerServer) => {
     server = adapter;
-    void send();
+    void sync({ ask: true });
   },
 
   /** App wiring: shows the shared Run and follows changes from other tabs, until the returned
    * cleanup is called. */
   restore: () => {
     const onStorage = ({ key }: StorageEvent) => {
-      if (key === RUN_KEY || key === LEDGER_KEY || key === null) showSharedRun();
-      if (key === LEDGER_KEY) server?.savedElsewhere();
+      if (key === RUN_KEY || key === REPLIES_KEY || key === null) showSharedRun();
+      if (key === REPLIES_KEY) server?.savedElsewhere();
     };
     window.addEventListener("storage", onStorage);
     open = true;
     tick();
+    void sync(); // the Run may be from the previous version, which the server hasn't heard of
     return () => {
       window.removeEventListener("storage", onStorage);
       open = false;
