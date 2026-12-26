@@ -9,7 +9,8 @@ RUN chmod +x ./gradlew
 
 # Copy source and build a fresh boot JAR from current code.
 COPY src ./src
-RUN ./gradlew --no-daemon clean bootJar
+# The cache keeps downloads when the build fails, so trying again carries on from there.
+RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon clean bootJar
 
 FROM eclipse-temurin:21-jre
 

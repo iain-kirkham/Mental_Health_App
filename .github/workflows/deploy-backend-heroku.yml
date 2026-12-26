@@ -33,7 +33,16 @@ jobs:
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
-        run: heroku container:push web -a "$HEROKU_APP_NAME"
+        # Maven Central sometimes refuses downloads for a while (429 Too Many Requests).
+        run: |
+          for wait in 30 90 0; do
+            heroku container:push web -a "$HEROKU_APP_NAME" && exit 0
+            if [ "$wait" -gt 0 ]; then
+              echo "::warning::Build failed, trying again in $wait seconds"
+              sleep "$wait"
+            fi
+          done
+          exit 1
 
       - name: Release
         env:
