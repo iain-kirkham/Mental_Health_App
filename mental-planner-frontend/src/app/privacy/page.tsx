@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const OPERATOR = '[NAME]';
 const CONTACT_EMAIL = '[CONTACT EMAIL]';
 
-const LAST_UPDATED = '26 December 2026';
+const LAST_UPDATED = '27 December 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -63,8 +63,8 @@ export default function PrivacyPolicy() {
                 and IP address. Our sign-in provider, Clerk, holds these.
               </li>
               <li>
-                <strong className="font-medium text-foreground">Tasks:</strong> titles, descriptions, categories,
-                subtasks, dates, priorities and planned and tracked time.
+                <strong className="font-medium text-foreground">Tasks:</strong> titles, descriptions, categories and
+                their colours, subtasks, dates, priorities and planned and tracked time.
               </li>
               <li>
                 <strong className="font-medium text-foreground">Focus and time history:</strong> when you worked and for
@@ -94,8 +94,9 @@ export default function PrivacyPolicy() {
             <p>
               Your data is used only to provide the app, keep it secure and fix problems. Under UK data protection law,
               account, task and time data is used to provide the service you signed up for, and technical logs are used
-              for our legitimate interest in keeping it secure. Mood data is used with your consent. Recording moods is
-              optional, and you can withdraw consent at any time by deleting your entries.
+              for our legitimate interest in keeping it secure. Mood data is only stored with your explicit consent,
+              which the app asks for before saving your first entry, along with the date you gave it. Recording moods is
+              optional. You can withdraw your consent from your journal at any time, which deletes all your mood entries.
             </p>
           </Section>
 
@@ -139,19 +140,18 @@ export default function PrivacyPolicy() {
           <Section title="Cookies and browser storage">
             <p>
               Clerk uses cookies to keep you signed in and protect your account. The app also keeps some data in your
-              browser, including recent tasks, changes and mood entries that haven&apos;t been saved yet, timer data,
-              category colours and your light or dark theme. None of it is used for advertising or tracking.
+              browser, including recent tasks and category colours, timer data, changes and mood entries that
+              haven&apos;t been saved yet, and your light or dark theme. None of it is used for advertising or tracking.
             </p>
             <p>
-              Signing out with the app&apos;s Sign Out button removes saved tasks and unsaved task and mood changes from
-              that browser. Category names and colours, the theme and any timer data that hasn&apos;t been saved can
-              stay. On a shared device, clear this site&apos;s data in the browser as well.
+              Signing out with the app&apos;s Sign Out button removes all of that from the browser except the theme. If
+              something hasn&apos;t been saved yet, the app tries to save it first and warns you if it can&apos;t.
             </p>
           </Section>
 
           <Section title="How long it is kept">
             <p>
-              Your data is kept until you delete it or ask for your account to be deleted. Archived tasks are hidden, not
+              Your data is kept until you delete it or your account. Archived tasks are hidden, not
               deleted. Focus and time history is kept when you delete the task it belongs to, but you can delete those
               entries separately. Our providers may keep logs and recovery copies for a limited time afterwards.
             </p>
@@ -159,8 +159,9 @@ export default function PrivacyPolicy() {
 
           <Section title="Your choices and rights">
             <p>
-              You can delete tasks, subtasks, mood entries and time entries in the app. To delete your whole account, email{' '}
-              {CONTACT_EMAIL} from the address you sign in with.
+              You can delete tasks, subtasks, mood entries and time entries in the app. To delete your account and
+              everything in it, select your name in the menu and choose Delete account. If you can&apos;t sign in, email{' '}
+              {CONTACT_EMAIL} from the address you signed up with.
             </p>
             <p>
               You can also ask for a copy of your data, ask for it to be corrected or deleted, or object to or restrict
