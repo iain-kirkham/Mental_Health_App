@@ -10,6 +10,14 @@ test('the backend refuses requests without a valid sign-in', async ({ request })
   expect(forged.status()).toBe(401);
 });
 
+test("the backend refuses a deletion webhook that Clerk didn't sign", async ({ request }) => {
+  const forged = await request.post(`${API_URL}/webhooks/clerk`, {
+    headers: { 'svix-id': 'msg_1', 'svix-timestamp': String(Math.floor(Date.now() / 1000)), 'svix-signature': 'v1,Zm9yZ2Vk' },
+    data: { type: 'user.deleted', data: { id: 'someone', deleted: true } },
+  });
+  expect(forged.status()).toBe(400); // not 401, which would mean Clerk could never reach it either
+});
+
 test('a Task is still there after a reload', async ({ page }) => {
   await openToday(page);
   await addTask(page, 'Water the plants');

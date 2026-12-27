@@ -125,6 +125,12 @@ heroku config:set CLERK_ISSUER_URL=your_clerk_issuer_url -a your-backend-app-nam
 heroku config:set CLERK_JWKS_URI=your_clerk_jwks_uri -a your-backend-app-name
 ```
 
+**Deletion webhook:** when an account is deleted in Clerk, the backend deletes that person's data. To set it up:
+
+1. In the Clerk dashboard, with the right instance selected, open **Webhooks** and choose **Add Endpoint**.
+2. Set the URL to `https://<your-backend-host>/webhooks/clerk`, and subscribe to `user.deleted` only.
+3. Copy the endpoint's **Signing Secret** into the backend's `CLERK_WEBHOOK_SIGNING_SECRET` config var. Until that is set, the backend refuses every webhook.
+
 > The app's stack **must** be `container` — the workflow deploys by pushing a Docker image, not a buildpack build. The backend itself is configured to use Heroku's `PORT` and Postgres `JDBC_DATABASE_*`/`DATABASE_URL` variables automatically (`docker-entrypoint.sh` parses `DATABASE_URL` into the JDBC vars Spring expects).
 
 Add these as **GitHub repo secrets** (Settings → Secrets and variables → Actions) so the workflow can authenticate:
