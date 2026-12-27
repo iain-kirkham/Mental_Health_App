@@ -26,7 +26,7 @@ class EncryptionServiceTest {
     @Test
     void encrypt_doesNotStorePlaintextInOutput() {
         SecretKey key = encryptionService.generateKey();
-        String plaintext = "confidential mood journal entry";
+        String plaintext = "confidential session notes";
 
         String ciphertext = encryptionService.encrypt(plaintext, key);
 

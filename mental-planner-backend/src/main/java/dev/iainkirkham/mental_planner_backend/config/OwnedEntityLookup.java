@@ -8,7 +8,7 @@ import java.util.function.BiFunction;
 
 /**
  * Shared seam for the "find an entity scoped to the current user, or 404" idiom
- * repeated across every feature service (tasks, time entries, mood entries).
+ * repeated across every feature service (tasks, time entries).
  * <p>
  * This is for a service verifying ownership of <i>its own</i> entity. A service that only
  * references another domain's entity by ID (e.g. a time entry linking to a Task) doesn't use this

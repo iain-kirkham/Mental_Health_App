@@ -2,8 +2,6 @@ package dev.iainkirkham.mental_planner_backend.security;
 
 import dev.iainkirkham.mental_planner_backend.config.TestAuthenticationConfig;
 import dev.iainkirkham.mental_planner_backend.config.TestcontainersConfiguration;
-import dev.iainkirkham.mental_planner_backend.mood.MoodEntry;
-import dev.iainkirkham.mental_planner_backend.mood.MoodEntryRepository;
 import dev.iainkirkham.mental_planner_backend.subtasks.Subtask;
 import dev.iainkirkham.mental_planner_backend.subtasks.SubtaskRepository;
 import dev.iainkirkham.mental_planner_backend.tasks.Task;
@@ -20,13 +18,11 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Verifies that the fields wired up to {@link EncryptedStringConverter} /
- * {@link EncryptedStringListConverter} are genuinely stored as ciphertext in Postgres
+ * Verifies that the fields wired up to {@link EncryptedStringConverter} are genuinely stored as ciphertext in Postgres
  * (read via raw JDBC, bypassing Hibernate) while still round-tripping correctly through
  * the repository layer. See docs/security/data-at-rest-encryption-plan.md.
  */
@@ -40,9 +36,6 @@ class EncryptedFieldPersistenceIntegrationTest {
 
     @Autowired
     private SubtaskRepository subtaskRepository;
-
-    @Autowired
-    private MoodEntryRepository moodEntryRepository;
 
     @Autowired
     private TaskTimeEntryRepository taskTimeEntryRepository;
@@ -88,26 +81,6 @@ class EncryptedFieldPersistenceIntegrationTest {
 
         Subtask reloaded = subtaskRepository.findById(saved.getId()).orElseThrow();
         assertThat(reloaded.getTitle()).isEqualTo("Draft the agenda");
-    }
-
-    @Test
-    void moodEntry_notesAndFactors_areStoredEncryptedAndRoundTrip() {
-        MoodEntry entry = new MoodEntry();
-        entry.setMoodScore((short) 4);
-        entry.setDateTime(Instant.parse("2026-09-04T09:00:00Z"));
-        entry.setNotes("Slept badly, feeling anxious about the deadline");
-        entry.setFactors(List.of("sleep", "work stress"));
-        entry.setUserId(TestAuthenticationConfig.TEST_USER_ID);
-
-        MoodEntry saved = moodEntryRepository.save(entry);
-
-        assertRawColumnIsCiphertext("mood_entry", "notes", saved.getId(), "Slept badly, feeling anxious about the deadline");
-        assertRawColumnIsCiphertext("mood_entry", "factors", saved.getId(), "sleep");
-        assertRawColumnIsCiphertext("mood_entry", "factors", saved.getId(), "work stress");
-
-        MoodEntry reloaded = moodEntryRepository.findById(saved.getId()).orElseThrow();
-        assertThat(reloaded.getNotes()).isEqualTo("Slept badly, feeling anxious about the deadline");
-        assertThat(reloaded.getFactors()).containsExactly("sleep", "work stress");
     }
 
     @Test

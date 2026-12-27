@@ -36,12 +36,6 @@ export default function PrivacyPolicy() {
             how long, and any notes or ratings you add.
           </li>
           <li>
-            <strong className="font-medium text-foreground">Old mood entries:</strong> the app used to have a mood
-            tracker. If you used it, your entries (scores, dates, factors and notes) and the date you agreed to them
-            being stored are kept until they are permanently deleted from the database, or you delete your account.
-            To have yours deleted sooner, email <ContactEmail />.
-          </li>
-          <li>
             <strong className="font-medium text-foreground">Technical logs:</strong> our hosting providers record
             requests to the app, including IP addresses, to keep it running and secure.
           </li>
@@ -60,19 +54,18 @@ export default function PrivacyPolicy() {
         <p>
           Your data is used only to provide the app, keep it secure and fix problems. Under UK data protection law,
           account, task and time data is used to provide the service you signed up for, and technical logs are used
-          for our legitimate interest in keeping it secure. Old mood entries are only kept with the explicit consent
-          given when they were recorded. You can withdraw it at any time by email, and yours will be deleted.
+          for our legitimate interest in keeping it secure.
         </p>
       </Section>
 
       <Section title="How it is protected">
         <p>
           Data is encrypted while it travels between your browser and the app. Task and subtask titles, task
-          descriptions, categories, mood factors and all notes are also encrypted before they are saved to the
+          descriptions, categories and all notes are also encrypted before they are saved to the
           database, with a separate key for each person.
         </p>
         <p>
-          Mood scores, ratings, dates, times and durations don&apos;t have that extra encryption. This is also not
+          Ratings, dates, times and durations don&apos;t have that extra encryption. This is also not
           end-to-end encryption: the server has to decrypt your data to show it to you, so whoever runs the app
           could technically access it.
         </p>
