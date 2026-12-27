@@ -131,6 +131,8 @@ heroku config:set CLERK_JWKS_URI=your_clerk_jwks_uri -a your-backend-app-name
 2. Set the URL to `https://<your-backend-host>/webhooks/clerk`, and subscribe to `user.deleted` only.
 3. Copy the endpoint's **Signing Secret** into the backend's `CLERK_WEBHOOK_SIGNING_SECRET` config var. Until that is set, the backend refuses every webhook.
 
+**Demo:** "Try the demo" on the home page gives each visitor their own temporary Clerk account, filled with sample data. Accounts more than a day old are deleted the next time someone opens the demo, and their data goes with them through the webhook above, so set that up first.
+
 > The app's stack **must** be `container` — the workflow deploys by pushing a Docker image, not a buildpack build. The backend itself is configured to use Heroku's `PORT` and Postgres `JDBC_DATABASE_*`/`DATABASE_URL` variables automatically (`docker-entrypoint.sh` parses `DATABASE_URL` into the JDBC vars Spring expects).
 
 Add these as **GitHub repo secrets** (Settings → Secrets and variables → Actions) so the workflow can authenticate:
