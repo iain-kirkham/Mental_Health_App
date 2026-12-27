@@ -65,9 +65,9 @@ export default function TermsOfUse() {
           be added or removed.
         </p>
         <p>
-          There are currently no routine backups of the database, so lost data might not be recoverable. Please keep
-          your own copy of anything important, and don&apos;t rely on the app as your only reminder for things like
-          medication or appointments.
+          The database is backed up daily, but recent changes, or anything you delete yourself, might not be
+          recoverable. Please keep your own copy of anything important, and don&apos;t rely on the app as your only
+          reminder for things like medication or appointments.
         </p>
       </Section>
 
