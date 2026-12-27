@@ -12,7 +12,18 @@ vi.mock("@/lib/mood-api", () => ({
   getMoodEntries: vi.fn(), getMoodEntriesAt: vi.fn(), createMoodEntry: vi.fn(), deleteMoodEntry: vi.fn(),
 }));
 
+vi.mock("@/lib/mood-consent-api", () => ({
+  getMoodConsent: async () => ({ givenAt: consent }),
+  giveMoodConsent: async () => ({ givenAt: (consent = "2026-12-26T09:00:00Z") }),
+  withdrawMoodConsent: async () => {
+    if (connection === "is down") throw new TypeError("Failed to fetch");
+    consent = null;
+    stored = [];
+  },
+}));
+
 const server = vi.mocked(api);
+let consent: string | null;
 let HttpError: typeof import("@/lib/backend").HttpError;
 let account: string | null | undefined;
 let stored: MoodEntryResponseDTO[];
@@ -65,12 +76,14 @@ beforeEach(() => {
   stored = [];
   connection = "works";
   account = "user_1";
+  consent = "2026-12-01T09:00:00Z";
   const add = (entry: MoodEntryCreationDTO) => (stored = [{ ...entry, id: stored.length + 1 }, ...stored]);
   const reach = () => {
     if (connection === "is down") throw new TypeError("Failed to fetch");
   };
   server.createMoodEntry.mockReset().mockImplementation(async (entry) => {
     reach();
+    if (!consent) throw new HttpError("Agree to your mood entries being stored before saving one.", 403);
     add(entry);
     if (connection === "loses replies") throw new TypeError("Failed to fetch");
   });
@@ -169,4 +182,56 @@ it("never keeps a signed-out visitor's entry for the next person to sign in", as
   await becomes("user_2");
   await pass(10_000);
   expect(stored).toEqual([]);
+});
+
+it("asks before storing the first entry", async () => {
+  consent = null;
+  await openPage();
+  await write("First one");
+  expect(stored).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: "I agree to my moods being stored" }));
+  await pass(0);
+  expect(screen.queryByText("Before you save a mood")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save mood entry" }));
+  await pass(0);
+  expect(stored.map((it) => it.notes)).toEqual(["First one"]);
+});
+
+it("keeps an entry that turns out to need consent, and saves it once that is given", async () => {
+  await openPage();
+  consent = null; // withdrawn on another device
+  await write("Still here");
+  expect(stored).toEqual([]);
+  expect(screen.getByRole("status").textContent).toContain("will be saved if you agree below");
+
+  fireEvent.click(screen.getByRole("button", { name: "I agree to my moods being stored" }));
+  await pass(0);
+  expect(stored.map((it) => it.notes)).toEqual(["Still here"]);
+});
+
+it("deletes every entry when consent is withdrawn, after a warning", async () => {
+  await openPage();
+  await write("Private");
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw consent" }));
+  expect(screen.getByText("Delete all your mood entries?")).toBeDefined();
+  expect(stored).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw and delete all" }));
+  await pass(0);
+  expect(stored).toEqual([]);
+  expect(screen.queryByText("Private")).toBeNull();
+  expect(screen.getByText("Before you save a mood")).toBeDefined();
+});
+
+it("keeps everything if withdrawing fails", async () => {
+  await openPage();
+  await write("Private");
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw consent" }));
+  connection = "is down";
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw and delete all" }));
+  await pass(0);
+  expect(toast.error).toHaveBeenCalled();
+  expect(stored).toHaveLength(1);
+  expect(screen.getByText("Private")).toBeDefined();
 });
