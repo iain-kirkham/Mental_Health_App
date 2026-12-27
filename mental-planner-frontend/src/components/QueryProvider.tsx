@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
+import { keysStartingWith, removeItem } from '@/lib/browserStorage'
 import { isNetworkError } from '@/lib/connectivity'
 import { CATEGORY_COLORS } from '@/hooks/useCategoryColors'
 import { taskCache } from '@/tasks/taskCache'
@@ -46,6 +47,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       key: 'mha-query-cache',
     })
   )
+
+  // The mood tracker was removed (ADR 0004). An entry it hadn't sent yet would otherwise sit unseen
+  // in this browser.
+  useEffect(() => keysStartingWith('mood-entry-v1:').forEach(removeItem), [])
 
   return (
     <PersistQueryClientProvider

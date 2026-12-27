@@ -9,10 +9,10 @@ type Props<T> = {
   selected: boolean;
   onSelect: (v: T) => void;
   disabled?: boolean;
-  ariaLabel?: string;
+  ariaLabel: string;
 };
 
-export default function MoodOption<T>({ value, label, icon, colorClass, selected, onSelect, disabled, ariaLabel }: Props<T>) {
+export default function EnergyOption<T>({ value, label, icon, colorClass, selected, onSelect, disabled, ariaLabel }: Props<T>) {
   return (
     <Button
       variant="outline"
@@ -20,7 +20,7 @@ export default function MoodOption<T>({ value, label, icon, colorClass, selected
         selected ? colorClass : "border-border hover:border-ring"
       }`}
       onClick={() => onSelect(value)}
-      aria-label={ariaLabel ?? `Select mood: ${label}`}
+      aria-label={ariaLabel}
       aria-pressed={selected}
       disabled={disabled}
     >

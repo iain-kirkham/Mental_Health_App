@@ -1,6 +1,6 @@
 # Mental Planner
 
-A task planner and mental-health tracking app: users schedule Tasks onto a daily timeline, track time against them, log moods, and run focused work sessions.
+A task planner for people with ADHD: users schedule Tasks onto a daily timeline, track time against them, and run focused work sessions.
 
 ## Language
 
@@ -13,10 +13,6 @@ _Avoid_: schedule (a Task is scheduled to a day, with or without a time box)
 
 **TaskTimeEntry**:
 A single logged record of time spent on a Task — one Stopwatch run, one Focus session, or one hand-entered amount. Recorded as history; whether it also changes the Task's Actual minutes depends on its source.
-
-**Mood entry**:
-How the user felt at one moment: a mood from 1 (very bad) to 5 (very good), with optional contributing factors and notes. An entry the server doesn't have yet is kept in the browser, and the journal shows it as not saved yet.
-_Avoid_: mood log, journal entry
 
 **Run**:
 One continuous intention to time something, as either a Stopwatch run or a Focus session. A Run spans its pauses: pausing saves the minutes so far but does not end it. It ends when it is stopped (Stopwatch only), cancelled, interrupted, or (Focus only) reaches its full length, and leaves at most one TaskTimeEntry. Starting to time something else, completing the Task, or deleting the Task all interrupt it; after a deletion, the entry is kept without a Task. A user has at most one Run at a time, shared by all their devices: starting one on a phone interrupts the one on a laptop. See [ADR 0003](docs/adr/0003-server-tracked-runs.md).

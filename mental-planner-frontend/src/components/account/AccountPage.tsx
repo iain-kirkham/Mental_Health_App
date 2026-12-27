@@ -68,7 +68,7 @@ function DeleteAccount() {
     <section aria-labelledby="delete-account" className="space-y-3 rounded-md border border-destructive/40 p-4">
       <h2 id="delete-account" className="text-sm font-semibold text-foreground">Delete your account</h2>
       <p className="text-sm text-muted-foreground">
-        This permanently deletes your tasks, focus and time history, moods and sign-in. It can&apos;t be undone.
+        This permanently deletes your tasks, focus and time history and sign-in. It can&apos;t be undone.
       </p>
       <Dialog
         open={open}

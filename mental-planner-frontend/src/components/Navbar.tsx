@@ -12,10 +12,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { ModeToggle } from '@/components/mode-toggle'
 import { SignInButton, useClerk, useUser } from '@clerk/nextjs'
-import { Timer, LineChart, User, Home as HomeIcon, CalendarDays, Menu, X } from 'lucide-react'
+import { Timer, User, Home as HomeIcon, CalendarDays, Menu, X } from 'lucide-react'
 import React, { useState } from 'react'
 import PageInset from '@/components/PageInset'
-import { moodJournal } from '@/mood/moodJournal'
 import { changeQueue } from '@/tasks/changeQueue'
 import { timer } from '@/timer/timer'
 import { useRun } from '@/timer/useRun'
@@ -66,11 +65,6 @@ const routes: { href: string; label: string; icon: React.ReactNode; badge?: Reac
         icon: <Timer className="mr-2 h-4 w-4" />,
         badge: <FocusCountdown />
     },
-    {
-        href: '/mood-tracker',
-        label: 'Mood Tracker',
-        icon: <LineChart className="mr-2 h-4 w-4" />
-    },
 ]
 
 export function Navbar() {
@@ -84,10 +78,9 @@ export function Navbar() {
     // isn't saved yet gets a last chance to be. The timer goes last: its time may be for a Task that
     // is itself still being saved.
     const handleSignOut = async () => {
-        const outboxes = [changeQueue, moodJournal]
-        const left = await Promise.all(outboxes.map((outbox) => (outbox.pending().length > 0 ? outbox.flush(3_000) : 0)))
-        left.push(timer.pending().length > 0 ? await timer.flush(3_000) : 0)
-        if (left.some((count) => count > 0) && !window.confirm("Some of your changes haven't been saved yet. Sign out and lose them?")) return
+        const changesLeft = changeQueue.pending().length > 0 ? await changeQueue.flush(3_000) : 0
+        const timesLeft = timer.pending().length > 0 ? await timer.flush(3_000) : 0
+        if (changesLeft + timesLeft > 0 && !window.confirm("Some of your changes haven't been saved yet. Sign out and lose them?")) return
         await signOut(() => forgetUser(queryClient))
     }
 

@@ -1,5 +1,4 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { moodJournal } from '@/mood/moodJournal'
 import { changeQueue } from '@/tasks/changeQueue'
 import { timer } from '@/timer/timer'
 
@@ -9,7 +8,6 @@ import { timer } from '@/timer/timer'
  */
 export function forgetUser(queryClient: QueryClient) {
   changeQueue.clear()
-  moodJournal.clear()
   void timer.clear()
   queryClient.clear()
   window.localStorage.removeItem('mha-query-cache')

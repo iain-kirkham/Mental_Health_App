@@ -1,7 +1,7 @@
 # Test Files Structure & Quick Reference
 
 ## Overview
-The test suite consists of 4 main test files covering all functionality of the Mental Health App.
+The test suite consists of 3 main test files covering all functionality of the Mental Health App.
 
 ## Test Files
 
@@ -10,11 +10,9 @@ Tests the landing page and main navigation flows.
 
 **Test Cases:**
 - Display main heading and tagline
-- Display both feature cards (Pomodoro & Mood Tracker)
+- Display both tool links (Planner & Focus sessions)
 - Navigation to Pomodoro page via card click
-- Navigation to Mood Tracker page via card click
 - Navigation to Pomodoro page via Start Timer button
-- Navigation to Mood Tracker page via Track Mood button
 - Display ADHD brains info card
 - Proper icons displayed
 - Responsive mobile layout
@@ -57,43 +55,7 @@ Tests the Pomodoro Timer functionality comprehensively.
 
 ---
 
-### 3. **mood-tracker.spec.ts** (14 tests)
-Tests the Mood Tracker form and functionality.
-
-**Test Cases:**
-- Display page header
-- Display mood selection options
-- Allow selecting a mood
-- Display date and time inputs
-- Display factors section
-- Allow removing added factors
-- Display notes textarea
-- Allow typing in notes
-- Have submit button
-- Show validation errors when submitting incomplete form
-- Handle date selection
-- Responsive mobile layout
-- Responsive desktop layout
-- Display time input field
-- Persist form data while navigating
-- Show success message after successful submission
-- Clear form after successful submission
-
-**Helper Functions:**
-- `getNotesTextarea(page)` - Locates the notes textarea with fallbacks
-
-**Key Components Tested:**
-- Mood selection buttons
-- Date/Time pickers
-- Contributing factors management
-- Notes textarea input
-- Form validation
-- Form submission
-- Responsive design
-
----
-
-### 4. **integration.spec.ts** (8 tests)
+### 3. **integration.spec.ts** (8 tests)
 Tests app-wide navigation, integration, and cross-page functionality.
 
 **Test Cases:**
@@ -129,9 +91,8 @@ Tests app-wide navigation, integration, and cross-page functionality.
 |------|-------|----------|-------|
 | home.spec.ts | 11 | ~2-3s | Landing page & navigation |
 | pomodoro.spec.ts | 16 | ~15-20s | Timer functionality & state |
-| mood-tracker.spec.ts | 14 | ~10-15s | Form input & submission |
 | integration.spec.ts | 8 | ~10-15s | Cross-page integration |
-| **Total** | **49** | **~50-60s** | **Full app coverage** |
+| **Total** | **35** | **~40-50s** | **Full app coverage** |
 
 ---
 
@@ -154,7 +115,7 @@ page.locator('button[aria-label*="start" i]')
 ### Scoped (to avoid duplicates)
 ```typescript
 page.getByRole('main').getByRole('link', { name: 'Pomodoro Timer' })
-page.getByRole('navigation').getByRole('link', { name: 'Mood Tracker' })
+page.getByRole('navigation').getByRole('link', { name: 'Focus' })
 ```
 
 ---
@@ -252,7 +213,7 @@ console.log(outer);
 - **beforeEach Hook**: Runs ~500ms per test (page load + heading wait)
 - **Timer Tests**: Include delays to test countdown (2-7s per test)
 - **Network Retries**: Add 2s delays between attempts
-- **Total Suite**: ~50-60 seconds for full run
+- **Total Suite**: ~40-50 seconds for full run
 
 ---
 

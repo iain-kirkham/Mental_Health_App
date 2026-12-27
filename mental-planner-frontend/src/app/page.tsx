@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CalendarDays, LineChart, Timer } from 'lucide-react';
+import { CalendarDays, Timer } from 'lucide-react';
 import PageInset from '@/components/PageInset';
 
 const tools = [
@@ -16,13 +16,6 @@ const tools = [
     name: 'Focus sessions',
     description: 'Run a focus timer against a task, or just start one and see where it goes.',
     cta: 'Start a session',
-  },
-  {
-    href: '/mood-tracker',
-    icon: LineChart,
-    name: 'Mood tracker',
-    description: "Log how you're doing and what's behind it, then watch the pattern over weeks.",
-    cta: 'Log your mood',
   },
 ];
 

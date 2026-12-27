@@ -68,28 +68,3 @@ export interface TimeEntryReflectionRequestDTO {
     notes: string | null;
     energyRating: EnergyRating | null;
 }
-
-// Mood Entry Types
-export interface MoodEntryCreationDTO {
-    moodScore: number;
-    dateTime: string;
-    factors: string[];
-    notes: string;
-}
-
-export interface MoodEntryResponseDTO {
-    id: number;
-    moodScore: number;
-    dateTime: string;
-    factors: string[];
-    notes: string;
-}
-
-// UI Types
-export interface MoodOption {
-    value: number;
-    icon: React.ReactNode;
-    label: string;
-    color: string;
-}
-

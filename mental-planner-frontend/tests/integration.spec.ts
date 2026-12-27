@@ -15,17 +15,6 @@ test.describe('Navigation and Integration', () => {
     await page.goto('/');
     await expect(page).toHaveURL('/');
 
-    // Navigate to Mood Tracker
-    // Scope to the page navigation to avoid matching a content link with the same accessible name
-    const moodNavLink = page.getByRole('navigation').getByRole('link', { name: /Mood Tracker/ }).first();
-    await expect(moodNavLink).toBeVisible();
-    await moodNavLink.click();
-    await expect(page).toHaveURL('/mood-tracker');
-    await expect(page.getByRole('heading', { level: 1, name: /how are you feeling/i })).toBeVisible();
-
-    // Navigate back to home
-    await page.goto('/');
-    await expect(page).toHaveURL('/');
   });
 
   test('should handle direct URL navigation to all pages', async ({ page }) => {
@@ -36,10 +25,6 @@ test.describe('Navigation and Integration', () => {
     // Direct navigation to Focus
     await page.goto('/focus');
     await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
-
-    // Direct navigation to Mood Tracker
-    await page.goto('/mood-tracker');
-    await expect(page.getByRole('heading', { level: 1, name: /how are you feeling/i })).toBeVisible();
   });
 
   test('should maintain responsive design across all pages', async ({ page }) => {
@@ -63,18 +48,12 @@ test.describe('Navigation and Integration', () => {
       const focusHeading = page.getByRole('heading', { level: 1, name: /focus timer/i });
       await focusHeading.waitFor({ state: 'visible', timeout: 10000 });
       await expect(focusHeading).toBeVisible();
-
-      // Test Mood Tracker page
-      await page.goto('/mood-tracker');
-      const moodHeading = page.getByRole('heading', { level: 1, name: /how are you feeling/i });
-      await moodHeading.waitFor({ state: 'visible', timeout: 10000 });
-      await expect(moodHeading).toBeVisible();
     }
   });
 
   test('should have consistent header/navigation across pages', async ({ page }) => {
     // Check if there's a navbar/header present on all pages
-    const pages = ['/', '/focus', '/mood-tracker'];
+    const pages = ['/', '/focus'];
 
     for (const pagePath of pages) {
       await page.goto(pagePath);
@@ -175,7 +154,7 @@ test.describe('Navigation and Integration', () => {
     });
 
     // Visit all pages with retry logic for rate limiting
-    const pageUrls = ['/', '/focus', '/mood-tracker'];
+    const pageUrls = ['/', '/focus'];
 
     for (const pageUrl of pageUrls) {
       let loaded = false;
@@ -255,12 +234,6 @@ test.describe('Navigation and Integration', () => {
       const focusTitle = await page.title();
       expect(focusTitle.length).toBeGreaterThan(0);
     }
-
-    // Check Mood Tracker page title
-    if (await navigateWithRetry('/mood-tracker')) {
-      const moodTitle = await page.title();
-      expect(moodTitle.length).toBeGreaterThan(0);
-    }
   });
 
   test('should handle 404 for non-existent pages', async ({ page }) => {
@@ -270,7 +243,7 @@ test.describe('Navigation and Integration', () => {
   });
 
   test('should be accessible on all pages', async ({ page }) => {
-    const pageUrls = ['/', '/focus', '/mood-tracker'];
+    const pageUrls = ['/', '/focus'];
 
     // Helper to compute a best-effort accessible name for a button
     const getButtonAccessibleName = async (btn: import('@playwright/test').Locator): Promise<string> => {
