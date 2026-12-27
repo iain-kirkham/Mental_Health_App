@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import { format } from 'date-fns'
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
-import { Plus } from 'lucide-react'
+import { AlarmClock, Plus, Star, type LucideIcon } from 'lucide-react'
 import { Checkbox, CHECKED_DONE } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { cn, formatClock, formatSpentOfPlanned } from '@/lib/utils'
-import { priorityDotClass, priorityLabel } from '@/lib/task-priority'
+import { describeDueDate, sortTask, type Answer } from '@/lib/task-sorting'
+import { useImportantCategories } from '@/hooks/useImportantCategories'
 import { NO_DRAG } from '@/hooks/useTaskSensors'
 import { useChannelColor } from '@/hooks/useChannelColor'
 import { useTaskRun } from '@/timer/useRun'
@@ -19,6 +21,16 @@ interface TaskCardProps {
   dragHandleListeners?: DraggableSyntheticListeners
 }
 
+function Marker({ label, icon: Icon, answer, className }: { label: string; icon: LucideIcon; answer: Answer; className: string }) {
+  if (!answer.value) return null
+  const text = answer.reason ? `${label}: ${answer.reason}` : label
+  return (
+    <span role="img" aria-label={text} title={text} className="mt-0.5 shrink-0">
+      <Icon className={cn('h-3.5 w-3.5', className)} aria-hidden="true" />
+    </span>
+  )
+}
+
 export default function TaskCard({
   task,
   dragHandleAttributes,
@@ -29,6 +41,9 @@ export default function TaskCard({
   const [subtaskTitle, setSubtaskTitle] = useState('')
 
   const channelColor = useChannelColor(task.category)
+
+  const today = format(new Date(), 'yyyy-MM-dd')
+  const { important, urgent } = sortTask(task, useImportantCategories(), today)
 
   const { liveActualSeconds, focus } = useTaskRun(task)
   const isTimed = liveActualSeconds !== null || (focus?.running ?? false)
@@ -81,13 +96,11 @@ export default function TaskCard({
         >
           {task.title || 'Untitled task'}
         </span>
-        {!task.completed && task.priority !== 'NORMAL' && (
-          <span
-            role="img"
-            className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', priorityDotClass(task.priority))}
-            aria-label={`${priorityLabel(task.priority)} priority`}
-            title={`${priorityLabel(task.priority)} priority`}
-          />
+        {!task.completed && (
+          <>
+            <Marker label="Important" icon={Star} answer={important} className="fill-current text-chart-4" />
+            <Marker label="Urgent" icon={AlarmClock} answer={urgent} className="text-destructive" />
+          </>
         )}
       </div>
 
@@ -144,6 +157,7 @@ export default function TaskCard({
 
       <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 pl-6 text-xs text-muted-foreground', !task.completed && 'mt-1.5')}>
         {!task.completed && task.startTime && <span>{formatClock(new Date(task.startTime))}</span>}
+        {!task.completed && task.dueDate && <span>{describeDueDate(task.dueDate, today)}</span>}
         {(time || isTimed) && (
           <span className={cn(isTimed && 'rounded-full bg-status-active/15 px-2 py-0.5 font-medium text-foreground')}>
             {isTimed && <span className="sr-only">Timing now: </span>}

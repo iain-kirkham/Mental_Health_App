@@ -86,7 +86,6 @@ class TaskIntegrationTest {
         TaskRequestDTO newTask = new TaskRequestDTO();
         newTask.setTitle("Write report");
         newTask.setScheduledDate(FIXED_DATE);
-        newTask.setPriority(TaskPriority.NORMAL);
 
         ResponseEntity<TaskResponseDTO> response = restTemplate.postForEntity("/api/tasks", newTask, TaskResponseDTO.class);
 

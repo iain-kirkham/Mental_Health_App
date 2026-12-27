@@ -2,11 +2,11 @@ package dev.iainkirkham.mental_planner_backend.sampledata;
 
 import dev.iainkirkham.mental_planner_backend.categories.CategoryColorsRepository;
 import dev.iainkirkham.mental_planner_backend.categories.CategoryColorsService;
+import dev.iainkirkham.mental_planner_backend.categories.ImportantCategoriesService;
 import dev.iainkirkham.mental_planner_backend.config.AuthenticationContext;
 import dev.iainkirkham.mental_planner_backend.subtasks.Subtask;
 import dev.iainkirkham.mental_planner_backend.subtasks.SubtaskRepository;
 import dev.iainkirkham.mental_planner_backend.tasks.Task;
-import dev.iainkirkham.mental_planner_backend.tasks.TaskPriority;
 import dev.iainkirkham.mental_planner_backend.tasks.TaskRepository;
 import dev.iainkirkham.mental_planner_backend.timeentries.EnergyRating;
 import dev.iainkirkham.mental_planner_backend.timeentries.TaskTimeEntry;
@@ -23,17 +23,14 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
-import static dev.iainkirkham.mental_planner_backend.tasks.TaskPriority.HIGH;
-import static dev.iainkirkham.mental_planner_backend.tasks.TaskPriority.LOW;
-import static dev.iainkirkham.mental_planner_backend.tasks.TaskPriority.NORMAL;
-import static dev.iainkirkham.mental_planner_backend.tasks.TaskPriority.URGENT;
-
 /** Fills a new demo account with a believable fortnight, so there is something to look at. */
 @Service
 public class SampleDataService {
 
     /** Positions in the frontend's palette, CHANNEL_COLORS. */
     private static final Map<String, Integer> COLORS = Map.of("work", 2, "home", 4, "health", 1, "learning", 0);
+
+    private static final List<String> IMPORTANT_CATEGORIES = List.of("health", "learning");
 
     /** The sample Tasks, by days from today. The days either side fill the week whichever day it is. */
     private static final List<Sample> SAMPLES = List.of(
@@ -50,30 +47,33 @@ public class SampleDataService {
             done(-1, "Prepare the demo slides", "work", 60, 80),
             done(-1, "Practise Spanish", "learning", 25, 25),
 
-            new Sample(0, "Check today's calendar", "work", NORMAL, 10, true, null, 0),
-            new Sample(0, "Finish the presentation", "work", URGENT, 90, false, LocalTime.of(10, 0), 0)
+            new Sample(0, "Check today's calendar", "work", 10, true, null, 0),
+            new Sample(0, "Finish the presentation", "work", 90, false, LocalTime.of(10, 0), 0)
                     .about("Aim for good enough. The last one took longer than planned, so start with the hardest slide.")
+                    .due(1).matters()
                     .steps("Outline the main points", "Add the screenshots", "Practise it once out loud"),
-            new Sample(0, "Lunch away from the desk", "health", NORMAL, 45, false, LocalTime.of(12, 30), 0),
-            new Sample(0, "Sort the inbox", "work", LOW, 25, false, LocalTime.of(14, 0), 0),
-            new Sample(0, "Food shop", "home", HIGH, 40, false, null, 0)
+            new Sample(0, "Lunch away from the desk", "health", 45, false, LocalTime.of(12, 30), 0),
+            new Sample(0, "Sort the inbox", "work", 25, false, LocalTime.of(14, 0), 0),
+            new Sample(0, "Food shop", "home", 40, false, null, 0)
+                    .due(0)
                     .steps("Write the list", "Remember the bags"),
 
-            planned(1, "Give the presentation", "work", HIGH, 60, LocalTime.of(11, 0)),
-            planned(1, "Practise Spanish", "learning", NORMAL, 25, null),
-            planned(2, "Write up the meeting notes", "work", NORMAL, 30, null),
-            planned(2, "Call the garage", "home", HIGH, 15, null),
-            planned(3, "Gym", "health", NORMAL, 45, LocalTime.of(17, 30)),
-            planned(3, "Read two chapters", "learning", LOW, 40, null),
-            planned(4, "Review next month's budget", "home", NORMAL, 30, null),
-            planned(5, "Clear out the wardrobe", "home", LOW, 60, null),
-            planned(6, "Plan the week", "work", NORMAL, 30, null));
+            planned(1, "Give the presentation", "work", 60, LocalTime.of(11, 0)).due(1).matters(),
+            planned(1, "Practise Spanish", "learning", 25, null),
+            planned(2, "Write up the meeting notes", "work", 30, null),
+            planned(2, "Call the garage", "home", 15, null).due(4),
+            planned(3, "Gym", "health", 45, LocalTime.of(17, 30)),
+            planned(3, "Read two chapters", "learning", 40, null),
+            planned(4, "Review next month's budget", "home", 30, null).due(10).matters(),
+            planned(5, "Clear out the wardrobe", "home", 60, null),
+            planned(6, "Plan the week", "work", 30, null));
 
     private final TaskRepository taskRepository;
     private final SubtaskRepository subtaskRepository;
     private final TaskTimeEntryRepository timeEntryRepository;
     private final CategoryColorsRepository categoryColorsRepository;
     private final CategoryColorsService categoryColorsService;
+    private final ImportantCategoriesService importantCategoriesService;
     private final AuthenticationContext authenticationContext;
 
     public SampleDataService(TaskRepository taskRepository,
@@ -81,12 +81,14 @@ public class SampleDataService {
                              TaskTimeEntryRepository timeEntryRepository,
                              CategoryColorsRepository categoryColorsRepository,
                              CategoryColorsService categoryColorsService,
+                             ImportantCategoriesService importantCategoriesService,
                              AuthenticationContext authenticationContext) {
         this.taskRepository = taskRepository;
         this.subtaskRepository = subtaskRepository;
         this.timeEntryRepository = timeEntryRepository;
         this.categoryColorsRepository = categoryColorsRepository;
         this.categoryColorsService = categoryColorsService;
+        this.importantCategoriesService = importantCategoriesService;
         this.authenticationContext = authenticationContext;
     }
 
@@ -101,6 +103,7 @@ public class SampleDataService {
         }
 
         categoryColorsService.changeColors(COLORS);
+        IMPORTANT_CATEGORIES.forEach(category -> importantCategoriesService.setImportant(category, true));
         LocalDate today = LocalDate.now(zone);
         for (int i = 0; i < SAMPLES.size(); i++) {
             add(SAMPLES.get(i), i, userId, today, zone);
@@ -115,7 +118,8 @@ public class SampleDataService {
         task.setDescription(sample.description);
         task.setScheduledDate(day);
         task.setCategory(sample.category);
-        task.setPriority(sample.priority);
+        task.setDueDate(sample.dueInDays == null ? null : today.plusDays(sample.dueInDays));
+        task.setImportant(sample.important);
         task.setPlannedMinutes(sample.plannedMinutes);
         task.setCompleted(sample.completed);
         task.setSortOrder(sortOrder);
@@ -161,27 +165,37 @@ public class SampleDataService {
     }
 
     private static Sample done(int day, String title, String category, int planned, int tracked) {
-        return new Sample(day, title, category, NORMAL, planned, true, null, tracked);
+        return new Sample(day, title, category, planned, true, null, tracked);
     }
 
-    private static Sample planned(int day, String title, String category, TaskPriority priority, int minutes, LocalTime startsAt) {
-        return new Sample(day, title, category, priority, minutes, false, startsAt, 0);
+    private static Sample planned(int day, String title, String category, int minutes, LocalTime startsAt) {
+        return new Sample(day, title, category, minutes, false, startsAt, 0);
     }
 
-    private record Sample(int day, String title, String category, TaskPriority priority, int plannedMinutes, boolean completed,
-                          LocalTime startsAt, int trackedMinutes, String description, List<String> steps) {
+    private record Sample(int day, String title, String category, int plannedMinutes, boolean completed,
+                          LocalTime startsAt, int trackedMinutes, String description, List<String> steps,
+                          Integer dueInDays, Boolean important) {
 
-        Sample(int day, String title, String category, TaskPriority priority, int plannedMinutes, boolean completed,
+        Sample(int day, String title, String category, int plannedMinutes, boolean completed,
                LocalTime startsAt, int trackedMinutes) {
-            this(day, title, category, priority, plannedMinutes, completed, startsAt, trackedMinutes, null, List.of());
+            this(day, title, category, plannedMinutes, completed, startsAt, trackedMinutes, null, List.of(), null, null);
         }
 
         Sample about(String text) {
-            return new Sample(day, title, category, priority, plannedMinutes, completed, startsAt, trackedMinutes, text, steps);
+            return new Sample(day, title, category, plannedMinutes, completed, startsAt, trackedMinutes, text, steps, dueInDays, important);
         }
 
         Sample steps(String... titles) {
-            return new Sample(day, title, category, priority, plannedMinutes, completed, startsAt, trackedMinutes, description, List.of(titles));
+            return new Sample(day, title, category, plannedMinutes, completed, startsAt, trackedMinutes, description, List.of(titles), dueInDays, important);
+        }
+
+        Sample due(int daysFromToday) {
+            return new Sample(day, title, category, plannedMinutes, completed, startsAt, trackedMinutes, description, steps, daysFromToday, important);
+        }
+
+        /** Important by the user's own choice, whatever its category. */
+        Sample matters() {
+            return new Sample(day, title, category, plannedMinutes, completed, startsAt, trackedMinutes, description, steps, dueInDays, true);
         }
     }
 }

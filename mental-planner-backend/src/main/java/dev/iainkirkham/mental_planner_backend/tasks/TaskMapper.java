@@ -56,7 +56,9 @@ public class TaskMapper {
         dto.setActualMinutes(entity.getActualMinutes());
         dto.setCategory(entity.getCategory());
         dto.setArchived(entity.isArchived());
-        dto.setPriority(entity.getPriority());
+        dto.setDueDate(entity.getDueDate());
+        dto.setImportant(entity.getImportant());
+        dto.setUrgent(entity.getUrgent());
 
         return dto;
     }
@@ -99,6 +101,8 @@ public class TaskMapper {
         entity.setPlannedMinutes(dto.getPlannedMinutes());
         entity.setCategory(dto.getCategory());
         entity.setArchived(dto.isArchived());
-        entity.setPriority(dto.getPriority());
+        entity.setDueDate(dto.getDueDate());
+        entity.setImportant(dto.getImportant());
+        entity.setUrgent(dto.getUrgent());
     }
 }

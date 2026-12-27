@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Checkbox, CHECKED_DONE } from '@/components/ui/checkbox'
 import DatePickerButton from './DatePickerButton'
-import PriorityPicker from './PriorityPicker'
+import DueDatePicker from './DueDatePicker'
+import SortingField from './SortingField'
 import CategoryColorPicker from './CategoryColorPicker'
 import { CategoryField, GrowingTextarea, TaskSheet, TITLE_TEXT } from './TaskSheet'
 import TaskTimePanel from './TaskTimePanel'
@@ -148,8 +149,9 @@ function TaskDetailForm({ task, onClose }: { task: TaskResponseDTO; onClose: () 
         <CategoryField value={category} onChange={setCategory} onCommit={commitCategory} />
         {task.category && <CategoryColorPicker category={task.category} />}
         <DatePickerButton value={task.scheduledDate} onChange={(dateKey) => moveTask(task.id, dateKey)} />
-        <PriorityPicker value={task.priority} onChange={(priority) => updateTask(task.id, { priority })} />
+        <DueDatePicker value={task.dueDate} onChange={(dueDate) => updateTask(task.id, { dueDate })} />
       </div>
+      <SortingField task={task} onChange={(changes) => updateTask(task.id, changes)} />
 
       <div className="flex items-start gap-3">
         <Checkbox

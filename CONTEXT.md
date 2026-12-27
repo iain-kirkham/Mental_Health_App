@@ -11,6 +11,17 @@ A user-scheduled unit of work with a title, a scheduled date, and optional plann
 The start and end a Task is given on the Today timeline. Stretching a time box also changes the Task's planned time, and changing the planned time resizes the box; moving it changes neither its length nor the planned time. A box is never shorter than 15 minutes, even if the planned time is.
 _Avoid_: schedule (a Task is scheduled to a day, with or without a time box)
 
+**Important**:
+Whether a Task matters to the user, however soon it is needed. Worked out from the Task's category, which the user can mark as always important, unless they have answered for that Task themselves; their own answer always wins. Shown with its reason. A Task that is Important but not Urgent (often shortened to IBNU) is the kind that gets put off until it becomes a crisis. See [ADR 0005](docs/adr/0005-importance-and-urgency-replace-priority.md).
+_Avoid_: priority (it mixed up Important and Urgent)
+
+**Urgent**:
+Whether a Task is needed soon. Worked out from its due date, from two days before until it is done, unless the user has answered for that Task themselves.
+
+**Due date**:
+The day a Task has to be finished by. Optional, and separate from the day it is scheduled for.
+_Avoid_: deadline
+
 **TaskTimeEntry**:
 A single logged record of time spent on a Task — one Stopwatch run, one Focus session, or one hand-entered amount. Recorded as history; whether it also changes the Task's Actual minutes depends on its source.
 

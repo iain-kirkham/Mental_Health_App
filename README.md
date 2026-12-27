@@ -13,7 +13,7 @@ A calm weekly planner and focus timer, built for days that don't go to plan. Mov
 
 ### Plan the week, then change your mind
 
-Drag tasks between days, and add subtasks, priorities and coloured categories. Today gets the most room. You can also place its tasks on a timeline and stretch them to fit.
+Drag tasks between days, and add subtasks, due dates and coloured categories. The app marks what is important from the categories that matter to you, and what is urgent from due dates, and says why. One click overrules it. Today gets the most room. You can also place its tasks on a timeline and stretch them to fit.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/week-dark.png">

@@ -49,7 +49,7 @@ class AccountIntegrationTest {
 
     @BeforeEach
     void startEmpty() {
-        jdbcTemplate.execute("TRUNCATE timer_run, task_time_entry, subtask, task, category_colors, user_encryption_keys CASCADE");
+        jdbcTemplate.execute("TRUNCATE timer_run, task_time_entry, subtask, task, category_colors, important_categories, user_encryption_keys CASCADE");
     }
 
     private void addOneOfEverythingFor(String userId) {
@@ -63,6 +63,7 @@ class AccountIntegrationTest {
                 + "counted_minutes, entry_id, revision) VALUES (?, 'run', 'STOPWATCH', ?, '2025-12-01', now(), 300, now(), 5, ?, 1)",
                 userId, taskId, entryId);
         jdbcTemplate.update("INSERT INTO category_colors (user_id, colors) VALUES (?, '{}')", userId);
+        jdbcTemplate.update("INSERT INTO important_categories (user_id, categories) VALUES (?, '[]')", userId);
         jdbcTemplate.update("INSERT INTO user_encryption_keys (user_id, wrapped_dek) VALUES (?, 'key')", userId);
     }
 
@@ -103,7 +104,7 @@ class AccountIntegrationTest {
         assertThat(rows("task", gone)).isEqualTo(1);
 
         assertThat(sendWebhook(event, null)).isEqualTo(HttpStatus.NO_CONTENT);
-        for (String table : List.of("timer_run", "task_time_entry", "task", "category_colors", "user_encryption_keys")) {
+        for (String table : List.of("timer_run", "task_time_entry", "task", "category_colors", "important_categories", "user_encryption_keys")) {
             assertThat(rows(table, gone)).as(table).isZero();
             assertThat(rows(table, OTHER)).as(table).isEqualTo(1);
         }

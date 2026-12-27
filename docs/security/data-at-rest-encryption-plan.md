@@ -75,7 +75,7 @@ Heuristic: **encrypt free-text content a human wrote; leave alone anything the s
 |---|---|
 | `id`, `user_id` (Clerk `sub`) | Needed in every `WHERE`/join; encrypting would break ownership lookups |
 | `created_at`, `updated_at`, `due_date`, `completed_at`, scheduled date/time | Needed for calendar views, date-range queries, sort, pagination cursors |
-| `status`, `priority` | Low cardinality, needed for board/filter views |
+| `status`, `due_date`, `important`, `urgent` | Low cardinality, needed for board/filter views |
 | `is_completed` / booleans | Same |
 | `position` (drag-drop sort order) | Needed for `ORDER BY` |
 | `PomodoroSession`/`TaskTimeEntry` durations, `started_at`, `ended_at`, entry type | Needed for SQL-side `SUM`/`AVG` in stats/charts; encrypting forces app-side aggregation and kills performance |

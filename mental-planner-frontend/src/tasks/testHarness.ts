@@ -11,7 +11,7 @@ export function task(overrides: Partial<TaskResponseDTO> & { id: number }): Task
   return {
     title: `Task ${overrides.id}`, description: null, scheduledDate: DAY, startTime: null, endTime: null,
     completed: false, sortOrder: 0, plannedMinutes: null, actualMinutes: 0, category: null, archived: false,
-    priority: "NORMAL", subtasks: [], ...overrides,
+    dueDate: null, important: null, urgent: null, subtasks: [], ...overrides,
   };
 }
 

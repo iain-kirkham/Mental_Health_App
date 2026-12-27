@@ -48,20 +48,17 @@ class TaskControllerTest {
         testRequestDTO = new TaskRequestDTO();
         testRequestDTO.setTitle("Write report");
         testRequestDTO.setScheduledDate(FIXED_DATE);
-        testRequestDTO.setPriority(TaskPriority.NORMAL);
 
         savedResponseDTO = new TaskResponseDTO();
         savedResponseDTO.setId(1L);
         savedResponseDTO.setTitle("Write report");
         savedResponseDTO.setScheduledDate(FIXED_DATE);
-        savedResponseDTO.setPriority(TaskPriority.NORMAL);
         savedResponseDTO.setSubtasks(List.of());
 
         updatedResponseDTO = new TaskResponseDTO();
         updatedResponseDTO.setId(1L);
         updatedResponseDTO.setTitle("Write final report");
         updatedResponseDTO.setScheduledDate(FIXED_DATE.plusDays(1));
-        updatedResponseDTO.setPriority(TaskPriority.HIGH);
         updatedResponseDTO.setSubtasks(List.of());
     }
 

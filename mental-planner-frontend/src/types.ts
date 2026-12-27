@@ -4,8 +4,6 @@
 export type EnergyRating = 'ENERGIZING' | 'DRAINING';
 
 // Task Types (daily planner)
-export type TaskPriority = 'URGENT' | 'HIGH' | 'NORMAL' | 'LOW';
-
 export interface TaskRequestDTO {
     title: string;
     description: string | null;
@@ -17,7 +15,9 @@ export interface TaskRequestDTO {
     plannedMinutes: number | null;
     category: string | null;
     archived: boolean;
-    priority: TaskPriority;
+    dueDate: string | null; // "YYYY-MM-DD"
+    important: boolean | null; // the user's own answer; null to work it out (see lib/task-sorting)
+    urgent: boolean | null; // likewise
 }
 
 export interface TaskResponseDTO extends TaskRequestDTO {
