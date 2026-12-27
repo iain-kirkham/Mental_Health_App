@@ -23,15 +23,18 @@ public class MoodEntryService {
     private final AuthenticationContext authenticationContext;
     private final OwnedEntityLookup ownedEntityLookup;
     private final MoodEntryMapper moodEntryMapper;
+    private final MoodConsentService moodConsentService;
 
     public MoodEntryService(MoodEntryRepository moodEntryRepository,
                            AuthenticationContext authenticationContext,
                            OwnedEntityLookup ownedEntityLookup,
-                           MoodEntryMapper moodEntryMapper) {
+                           MoodEntryMapper moodEntryMapper,
+                           MoodConsentService moodConsentService) {
         this.moodEntryRepository = moodEntryRepository;
         this.authenticationContext = authenticationContext;
         this.ownedEntityLookup = ownedEntityLookup;
         this.moodEntryMapper = moodEntryMapper;
+        this.moodConsentService = moodConsentService;
     }
 
     /**
@@ -46,9 +49,11 @@ public class MoodEntryService {
      *
      * @param requestDTO The mood entry DTO to create.
      * @return The saved mood entry as a response DTO.
+     * @throws MoodConsentRequiredException If the user hasn't agreed to their entries being stored.
      */
     @Transactional
     public MoodEntryResponseDTO createMoodEntry(MoodEntryRequestDTO requestDTO) {
+        moodConsentService.require();
         MoodEntry moodEntry = moodEntryMapper.toEntity(requestDTO);
         moodEntry.setId(null); // Ensure ID is null for new entries
         // Automatically set userId from authenticated user
@@ -104,6 +109,7 @@ public class MoodEntryService {
      */
     @Transactional
     public MoodEntryResponseDTO updateMoodEntry(Long id, MoodEntryRequestDTO requestDTO) {
+        moodConsentService.require();
         MoodEntry existingMoodEntry = findOwnedEntry(id);
 
         moodEntryMapper.updateEntityFromDTO(existingMoodEntry, requestDTO);
