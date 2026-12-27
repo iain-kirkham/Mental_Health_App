@@ -17,6 +17,7 @@ import React, { useState } from 'react'
 import PageInset from '@/components/PageInset'
 import { moodJournal } from '@/mood/moodJournal'
 import { changeQueue } from '@/tasks/changeQueue'
+import { timer } from '@/timer/timer'
 import { useRun } from '@/timer/useRun'
 import { formatTime } from '@/lib/focus-format'
 import { useQueryClient } from '@tanstack/react-query'
@@ -81,14 +82,17 @@ export function Navbar() {
     // Task data is cached to localStorage (see QueryProvider) so it survives reloads while
     // offline. That cache isn't scoped per-user, so it must be wiped on sign-out - otherwise
     // the next person to use this browser/profile could read the previous user's tasks.
-    // Unsaved Task changes and mood entries are wiped for the same reason, so they get a last
-    // chance to be saved.
+    // Unsaved Task changes, mood entries and tracked time are wiped for the same reason, so they
+    // get a last chance to be saved. The timer goes last: its time may be for a Task that is itself
+    // still being saved.
     const handleSignOut = async () => {
         const outboxes = [changeQueue, moodJournal]
         const left = await Promise.all(outboxes.map((outbox) => (outbox.pending().length > 0 ? outbox.flush(3_000) : 0)))
+        left.push(timer.pending().length > 0 ? await timer.flush(3_000) : 0)
         if (left.some((count) => count > 0) && !window.confirm("Some of your changes haven't been saved yet. Sign out and lose them?")) return
         await signOut(() => {
             outboxes.forEach((outbox) => outbox.clear())
+            void timer.clear()
             queryClient.clear()
             window.localStorage.removeItem('mha-query-cache')
         })
@@ -100,7 +104,7 @@ export function Navbar() {
                 <PageInset size="wide">
                     <div className="flex items-center h-16">
                         <Link href="/" className="flex items-center gap-3" aria-label="Go to home">
-                            <span className="font-medium text-foreground">ADHD focus tool</span>
+                            <span className="font-medium text-foreground">ADHD Focus Companion</span>
                         </Link>
 
                         {/* Navigation - desktop only (center) */}

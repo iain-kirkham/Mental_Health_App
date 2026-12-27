@@ -5,11 +5,13 @@ import { hadEnded, oldSavedMinutes } from "./oldSaves";
 import {
   addPendingSave,
   announceOnce,
+  forgetRuns,
   hasEnded,
   hasPendingSave,
   lastReply,
   REPLIES_KEY,
   syncRuns,
+  unsavedOf,
   type RunSave,
   type ServerRun,
   type TimerServer,
@@ -176,7 +178,12 @@ const completionListeners = new Set<(session: CompletedFocusSession) => void>();
  * or changed on another device. */
 async function sync({ ask = false } = {}) {
   if (!server) return;
-  await syncRuns(server, followServer, ask);
+  const { userId } = server;
+  // By the time the server replies, someone else may be signed in, or nobody.
+  const follow = (run: ServerRun | null) => {
+    if (server?.userId === userId) followServer(run);
+  };
+  await syncRuns(server, follow, ask);
   showSharedRun();
 }
 
@@ -373,6 +380,24 @@ export const timer = {
     return () => {
       completionListeners.delete(listener);
     };
+  },
+
+  /** The signed-in user's time that the server doesn't have yet. */
+  pending: () => unsavedOf(server?.userId ?? null),
+
+  /** Tries to save everything, giving up after `ms`. Resolves to how much is left. */
+  flush: async (ms: number): Promise<number> => {
+    await Promise.race([sync(), new Promise((resolve) => setTimeout(resolve, ms))]);
+    return timer.pending().length;
+  },
+
+  /** Removes the signed-in user's Run and tracked time from the browser, for signing out. A Run the
+   * server has keeps going, and is back when they next sign in. */
+  clear: async (): Promise<void> => {
+    const userId = server?.userId ?? null;
+    server = null;
+    writeSharedRun(null);
+    await forgetRuns(userId);
   },
 
   /** App wiring: sends what isn't saved yet and checks for changes made on other devices. Call every

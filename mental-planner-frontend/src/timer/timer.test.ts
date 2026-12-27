@@ -445,6 +445,92 @@ describe("timer", () => {
     });
   });
 
+  describe("when signing out", () => {
+    const timerKeys = () => Object.keys(localStorage).filter((key) => /^task-(run|timer)-/.test(key));
+    const signedOut = () => Object.assign(new FakeTimerServer(), { userId: null });
+
+    it("leaves none of the user's tracked time in the browser, and keeps their Run going", async () => {
+      const { timer, useRun } = await openTab(server);
+      const { result } = renderHook(() => useRun());
+      timer.startFocus(1, 5);
+      await pass(5 * MINUTE);
+      timer.startStopwatch(1);
+      await pass(2 * MINUTE);
+      expect(timer.pending()).toEqual([]);
+
+      await act(() => timer.clear());
+      timer.connect(signedOut());
+      await pass(MINUTE);
+      expect(timerKeys()).toEqual([]);
+      expect(result.current).toBeNull();
+
+      timer.connect(server);
+      await pass(0);
+      expect(result.current).toMatchObject({ taskId: 1, running: true, elapsedSeconds: 180 });
+    });
+
+    it("saves waiting time first if it can", async () => {
+      const { timer } = await openTab(server);
+      server.offline = true;
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      timer.stop();
+      await pass(0);
+      expect(timer.pending()).toHaveLength(1);
+      expect(await timer.flush(3_000)).toBe(1);
+
+      server.offline = false;
+      expect(await timer.flush(3_000)).toBe(0);
+      expect(server.entries).toHaveLength(1);
+    });
+
+    it("drops the user's unsaved time, but not another user's", async () => {
+      const { timer } = await openTab(server);
+      server.offline = true;
+      timer.startStopwatch(1);
+      await pass(5 * MINUTE);
+      timer.stop();
+      await pass(0);
+
+      const other = new FakeTimerServer();
+      other.userId = "user_2";
+      other.offline = true;
+      timer.connect(other);
+      timer.startStopwatch(2);
+      await pass(MINUTE);
+      timer.stop();
+      await pass(0);
+      await act(() => timer.clear());
+
+      server.offline = other.offline = false;
+      timer.connect(other);
+      await pass(0);
+      timer.connect(server);
+      await pass(0);
+      expect(other.entries).toEqual([]);
+      expect(server.entries).toHaveLength(1);
+    });
+
+    it("ignores a reply that arrives afterwards", async () => {
+      const { timer, useRun } = await openTab(server);
+      const { result } = renderHook(() => useRun());
+      await pass(0);
+      const saveRun = server.saveRun.bind(server);
+      server.saveRun = async (save) => {
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        return saveRun(save);
+      };
+      timer.startStopwatch(1);
+      await pass(500);
+      const cleared = timer.clear();
+      timer.connect(signedOut());
+      await pass(2_000);
+      await cleared;
+      expect(timerKeys()).toEqual([]);
+      expect(result.current).toBeNull();
+    });
+  });
+
   describe("in several tabs", () => {
     it("shows and controls the same Run everywhere", async () => {
       const first = await openTab(server);
