@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@clerk/nextjs'
 import {
@@ -12,14 +12,14 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { addDays, addWeeks, format, isToday, parseISO, startOfWeek, subWeeks } from 'date-fns'
-import { ChevronLeft, ChevronRight, History, ListChecks, Zap } from 'lucide-react'
+import { addDays, addWeeks, format, isSameMonth, isToday, parseISO, startOfWeek, subWeeks } from 'date-fns'
+import { ChevronLeft, ChevronRight, History, ListChecks, Timer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DayColumn from '@/components/today/DayColumn'
 import TaskCard from '@/components/today/TaskCard'
 import TaskDetailModal from '@/components/today/TaskDetailModal'
 import FocusModeOverlay from '@/components/today/FocusModeOverlay'
-import ExecutionModeOverlay from '@/components/today/ExecutionModeOverlay'
+import FocusQueueOverlay from '@/components/today/FocusQueueOverlay'
 import NewTaskModal from '@/components/today/NewTaskModal'
 import DatePickerButton from '@/components/today/DatePickerButton'
 import TodayColumn from '@/components/today/TodayColumn'
@@ -27,7 +27,7 @@ import TimeBoxing from '@/components/today/TimeBoxing'
 import TimelineGrid from '@/components/today/TimelineGrid'
 import MobileTaskDrawer from '@/components/today/MobileTaskDrawer'
 import PageHeader from '@/components/PageHeader'
-import { cn } from '@/lib/utils'
+import PillToggle from '@/components/PillToggle'
 import useTasksForWeek from '@/hooks/useTasksForWeek'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { TaskActionsProvider } from '@/tasks/taskActions'
@@ -42,6 +42,7 @@ function toDateKey(date: Date) {
 export default function PlannerPage() {
   const { getToken } = useAuth()
   const [viewMode, setViewMode] = useState<ViewMode>('week')
+  const weekRef = useRef<HTMLDivElement>(null)
   const [weekAnchor, setWeekAnchor] = useState(() => new Date())
   const weekStart = useMemo(() => startOfWeek(weekAnchor, { weekStartsOn: 1 }), [weekAnchor])
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart])
@@ -66,8 +67,8 @@ export default function PlannerPage() {
   const [addTaskDateKey, setAddTaskDateKey] = useState<string | null>(null)
   const [focusTaskId, setFocusTaskId] = useState<number | null>(null)
   const focusTask = findTask(focusTaskId)
-  const [executionModeOpen, setExecutionModeOpen] = useState(false)
-  const [executionInitialTaskId, setExecutionInitialTaskId] = useState<number | null>(null)
+  const [focusQueueOpen, setFocusQueueOpen] = useState(false)
+  const [focusQueueTaskId, setFocusQueueTaskId] = useState<number | null>(null)
   const [mobileQueueOpen, setMobileQueueOpen] = useState(false)
   // Below md there isn't room for the queue and the timeline grid side by side, so the queue
   // becomes a slide-out drawer over the grid instead (see the Today view render below).
@@ -76,7 +77,14 @@ export default function PlannerPage() {
   const todayDateKey = toDateKey(new Date())
   const weekHasToday = weekDays.some((day) => isToday(day))
   const todayTasks = columns.get(todayDateKey) ?? []
-  const executionQueueOpen = todayTasks.some((task) => !task.completed)
+  const hasOpenTasks = todayTasks.some((task) => !task.completed)
+
+  // Narrow screens stack the days, so without this today could be several screens down.
+  useEffect(() => {
+    const week = weekRef.current
+    const today = week?.querySelector<HTMLElement>('[aria-current="date"]')
+    if (week && today) week.scrollTop = today.offsetTop
+  }, [viewMode, startDateKey, isLoading])
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
@@ -98,16 +106,15 @@ export default function PlannerPage() {
     setAddTaskDateKey(dateKey)
   }
 
-  // A single Focus entry point for the whole app: today's tasks open the redesigned Execution
-  // Mode overlay (queue + digital timer + subtasks/notes), landing directly on the task that was
-  // clicked. Other days don't have a "today's queue" to show, so they fall back to the older
-  // single-task focus overlay.
+  // A single Focus entry point for the whole app: today's tasks open Focus mode
+  // (queue, timer, subtasks and notes), landing directly on the task that was clicked. Other days
+  // don't have a "today's queue" to show, so they fall back to the older single-task focus overlay.
   const openFocus = (task: TaskResponseDTO) => {
     setMobileQueueOpen(false)
     setSelectedTaskId(null)
     if (task.scheduledDate === todayDateKey) {
-      setExecutionInitialTaskId(task.id)
-      setExecutionModeOpen(true)
+      setFocusQueueTaskId(task.id)
+      setFocusQueueOpen(true)
     } else {
       setFocusTaskId(task.id)
     }
@@ -150,29 +157,16 @@ export default function PlannerPage() {
     <TaskActionsProvider value={{ ...changes, openDetail, openFocus }}>
       <main className="flex h-[calc(100vh-4rem)] flex-col">
         <PageHeader title="Planner">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="View">
-              <button
-                type="button"
-                onClick={() => handleSelectView('week')}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                  viewMode === 'week' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Week
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectView('today')}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                  viewMode === 'today' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Today
-              </button>
-            </div>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <PillToggle
+              label="View"
+              options={[
+                { label: 'Week', value: 'week' },
+                { label: 'Today', value: 'today' },
+              ]}
+              value={viewMode}
+              onChange={handleSelectView}
+            />
             {viewMode === 'week' ? (
               <>
                 <Button
@@ -185,7 +179,7 @@ export default function PlannerPage() {
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
-                  {`${format(weekDays[0], 'MMM d')} – ${format(weekDays[6], 'MMM d, yyyy')}`}
+                  {`${format(weekDays[0], isSameMonth(weekDays[0], weekDays[6]) ? 'd' : 'd MMM')} – ${format(weekDays[6], 'd MMM yyyy')}`}
                 </span>
                 <Button
                   variant="ghost"
@@ -205,18 +199,12 @@ export default function PlannerPage() {
                 />
               </>
             ) : (
-              // Today mode has nothing to page through - the week-nav controls would just sit
-              // disabled, wasting space that's scarce on mobile - so only the date itself shows.
-              <>
-                <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
-                  {format(new Date(), 'EEEE, MMM d, yyyy')}
-                </span>
-                <Button asChild variant="ghost" size="icon" className="h-7 w-7">
-                  <Link href="/focus/history" aria-label="Where today's time went" title="Where today's time went">
-                    <History className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </>
+              // Nothing to page through here: Today is always today.
+              <Button asChild variant="ghost" size="icon" className="h-7 w-7">
+                <Link href="/timer/history" aria-label="Where today's time went" title="Where today's time went">
+                  <History className="h-4 w-4" />
+                </Link>
+              </Button>
             )}
             {!isDesktop && viewMode === 'today' && (
               <Button
@@ -233,25 +221,32 @@ export default function PlannerPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="ml-1 h-7 gap-1.5 px-2.5 text-xs text-primary hover:text-primary"
+                className="h-7 gap-1.5 px-2 sm:ml-1 sm:px-2.5 text-xs text-primary hover:text-primary"
                 onClick={() => {
-                  setExecutionInitialTaskId(null)
-                  setExecutionModeOpen(true)
+                  setFocusQueueTaskId(null)
+                  setFocusQueueOpen(true)
                 }}
-                disabled={!executionQueueOpen}
+                disabled={!hasOpenTasks}
+                aria-label="Focus mode"
+                title="Focus mode"
               >
-                <Zap className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Execution Mode</span>
+                <Timer className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline">Focus mode</span>
               </Button>
             )}
           </div>
         </PageHeader>
 
         {viewMode === 'week' ? (
-          <div className="flex min-h-0 flex-1 gap-3 px-3 py-3 md:px-4">
+          <div className="flex min-h-0 flex-1 px-3 md:px-4">
             <div className="min-w-0 flex-1">
               <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-                <div className="grid h-full grid-cols-1 gap-3 overflow-x-auto sm:grid-cols-2 lg:grid-cols-7">
+                <div
+                  ref={weekRef}
+                  // On wide screens today gets the most room.
+                  style={{ '--days': weekDays.map((day) => `minmax(0,${isToday(day) ? 1.8 : 1}fr)`).join(' ') } as CSSProperties}
+                  className="relative grid h-full grid-cols-1 gap-3 overflow-auto py-3 sm:grid-cols-2 lg:grid-cols-(--days) lg:gap-4"
+                >
                   {weekDays.map((day) => {
                     const dateKey = toDateKey(day)
                     return (
@@ -268,7 +263,11 @@ export default function PlannerPage() {
                 </div>
 
                 <DragOverlay>
-                  {activeTask ? <TaskCard task={activeTask} isOverlay /> : null}
+                  {activeTask && (
+                    <div className="rounded-md bg-card shadow-lg">
+                      <TaskCard task={activeTask} />
+                    </div>
+                  )}
                 </DragOverlay>
               </DndContext>
             </div>
@@ -285,7 +284,7 @@ export default function PlannerPage() {
               // On mobile the drawer covers the grid.
               onPickUp={() => setMobileQueueOpen(false)}
             >
-              {isDesktop && <div className="w-full max-w-sm shrink-0 border-r border-border pr-4">{todayQueue}</div>}
+              {isDesktop && <div className="w-full max-w-sm shrink-0">{todayQueue}</div>}
               <TimelineGrid date={new Date()} tasks={todayTasks} />
 
               {!isDesktop && (
@@ -319,11 +318,11 @@ export default function PlannerPage() {
           }}
         />
 
-        <ExecutionModeOverlay
-          open={executionModeOpen}
+        <FocusQueueOverlay
+          open={focusQueueOpen}
           tasks={todayTasks}
-          initialTaskId={executionInitialTaskId}
-          onOpenChange={setExecutionModeOpen}
+          initialTaskId={focusQueueTaskId}
+          onOpenChange={setFocusQueueOpen}
         />
       </main>
     </TaskActionsProvider>

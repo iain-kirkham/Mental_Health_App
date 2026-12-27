@@ -23,6 +23,11 @@ test('a visitor gets a demo account of their own, with something in it', async (
     await page.waitForURL('**/planner', { timeout: 45_000 });
     expect(await page.evaluate(() => window.Clerk.user?.id)).toBe(userId);
     await expect(page.getByText('Finish the presentation', { exact: true })).toHaveCount(1);
+
+    // The Focus page suggests the next unfinished Task, for as long as it was planned to take.
+    await page.goto('/timer');
+    await expect(page.getByLabel('What are you focusing on?').locator('option:checked')).toHaveText('Finish the presentation');
+    await expect(page.getByLabel('Session length in minutes')).toHaveValue('90');
   } finally {
     if (userId) await users.deleteUser(userId).catch(() => {});
   }

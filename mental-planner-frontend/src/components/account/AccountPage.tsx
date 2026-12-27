@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { forgetUser } from '@/lib/forgetUser'
 
 const CONFIRMATION = 'delete'
+const HEADING = 'text-lg font-semibold tracking-tight text-foreground'
 
 export default function AccountPage() {
   const { isLoaded, user } = useUser()
@@ -22,20 +23,26 @@ export default function AccountPage() {
   return (
     <main>
       <PageHeader title="Your account" />
-      <div className="max-w-xl space-y-8 px-4 py-6 md:px-6">
+      <div className="mx-auto w-full max-w-3xl px-3 py-6 md:px-4 sm:py-8">
         {!isLoaded ? null : user ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Signed in as <span className="font-medium text-foreground">{user.primaryEmailAddress?.emailAddress}</span>
-            </p>
-            <p className="text-sm text-muted-foreground">
-              See what is stored about you, and why, in the{' '}
-              <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">privacy policy</Link>.
-            </p>
+          <div className="divide-y divide-border rounded-lg bg-card shadow-md">
+            <section aria-labelledby="signed-in-as" className="space-y-1 p-5 sm:p-8">
+              <h2 id="signed-in-as" className={HEADING}>Signed in as</h2>
+              <p className="break-words text-base text-foreground">
+                {user.publicMetadata.demo ? 'A temporary demo account' : user.primaryEmailAddress?.emailAddress}
+              </p>
+            </section>
+            <section aria-labelledby="your-data" className="space-y-1 p-5 sm:p-8">
+              <h2 id="your-data" className={HEADING}>Your data</h2>
+              <p className="text-base text-foreground">
+                See what is stored about you, and why, in the{' '}
+                <Link href="/privacy" className="text-primary underline underline-offset-4">privacy policy</Link>.
+              </p>
+            </section>
             <DeleteAccount />
-          </>
+          </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Sign in to see your account.</p>
+          <p className="text-base text-foreground">Sign in to see your account.</p>
         )}
       </div>
     </main>
@@ -65,11 +72,13 @@ function DeleteAccount() {
   }
 
   return (
-    <section aria-labelledby="delete-account" className="space-y-3 rounded-md border border-destructive/40 p-4">
-      <h2 id="delete-account" className="text-sm font-semibold text-foreground">Delete your account</h2>
-      <p className="text-sm text-muted-foreground">
-        This permanently deletes your tasks, focus and time history and sign-in. It can&apos;t be undone.
-      </p>
+    <section aria-labelledby="delete-account" className="space-y-4 p-5 sm:p-8">
+      <div className="space-y-1">
+        <h2 id="delete-account" className={HEADING}>Delete your account</h2>
+        <p className="text-base text-foreground">
+          This permanently deletes your tasks, focus and time history and sign-in. It can&apos;t be undone.
+        </p>
+      </div>
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -80,7 +89,7 @@ function DeleteAccount() {
         }}
       >
         <DialogTrigger asChild>
-          <Button variant="destructive" size="sm">Delete account</Button>
+          <Button variant="outline" className="border-destructive/50 bg-transparent text-destructive hover:bg-destructive/10 hover:text-destructive">Delete account</Button>
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
@@ -89,8 +98,8 @@ function DeleteAccount() {
               Nothing can be recovered afterwards, including changes that aren&apos;t saved yet.
             </DialogDescription>
           </DialogHeader>
-          <label className="space-y-2 text-sm text-foreground">
-            <span>Type <strong>{CONFIRMATION}</strong> to confirm</span>
+          <label className="text-sm text-foreground">
+            <span className="mb-2 block">Type <strong>{CONFIRMATION}</strong> to confirm</span>
             <Input value={typed} onChange={(event) => setTyped(event.target.value)} disabled={deleting} autoComplete="off" />
           </label>
           {status === 'failed' && (
@@ -99,7 +108,7 @@ function DeleteAccount() {
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={deleting}>Keep my account</Button>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={deleting}>Keep my account</Button>
             <Button variant="destructive" onClick={confirm} disabled={deleting || typed.trim().toLowerCase() !== CONFIRMATION}>
               {deleting ? 'Deleting…' : 'Delete everything'}
             </Button>

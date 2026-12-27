@@ -27,4 +27,7 @@ const Checkbox = React.forwardRef<
 ))
 Checkbox.displayName = CheckboxPrimitive.Root.displayName
 
-export { Checkbox }
+/** Makes a Checkbox green when checked, for things that get done. */
+const CHECKED_DONE = "data-[state=checked]:bg-status-done data-[state=checked]:border-status-done"
+
+export { Checkbox, CHECKED_DONE }

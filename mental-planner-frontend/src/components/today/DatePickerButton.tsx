@@ -36,7 +36,7 @@ export default function DatePickerButton({ value, onChange, className, showLabel
           )}
         >
           <CalendarIcon className="h-3.5 w-3.5" />
-          {showLabel && format(selected, 'EEE, MMM d')}
+          {showLabel && format(selected, 'EEE d MMM')}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="end">

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import SourceIcon from '@/components/time/SourceIcon'
 import { getScoreEmoji } from '@/lib/focus-format'
-import { formatDuration } from '@/lib/utils'
+import { formatHoursAndMinutes } from '@/lib/utils'
 import { byDay } from '@/timeEntries/timeEntries'
 import { useAddManualEntry, useDeleteTimeEntry, useTaskTimeEntries } from '@/timeEntries/useTimeEntries'
 
@@ -38,10 +38,10 @@ export default function TaskTimeHistory({ taskId }: { taskId: number }) {
   const days = byDay(entries)
 
   return (
-    <div className="ml-9 space-y-3 rounded-md border border-border/50 bg-muted/20 p-3">
+    <div className="space-y-3 border-t border-border pt-4">
       <form onSubmit={handleAddManual} className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-0.5">
-          <label className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Date</label>
+          <label className="text-xs text-muted-foreground">Date</label>
           <Input
             type="date"
             value={manualDate}
@@ -50,7 +50,7 @@ export default function TaskTimeHistory({ taskId }: { taskId: number }) {
           />
         </div>
         <div className="flex flex-col gap-0.5">
-          <label className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Minutes</label>
+          <label className="text-xs text-muted-foreground">Minutes</label>
           <Input
             type="number"
             min={1}
@@ -73,19 +73,19 @@ export default function TaskTimeHistory({ taskId }: { taskId: number }) {
       </form>
 
       {isLoading ? (
-        <p className="text-xs text-muted-foreground">Loading history...</p>
+        <p className="text-xs text-muted-foreground">Loading history…</p>
       ) : days.length === 0 ? (
         <p className="text-xs text-muted-foreground">No time logged yet.</p>
       ) : (
         <div className="space-y-2">
           {days.map(({ date, entries: dayEntries }) => (
             <div key={date}>
-              <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{date}</p>
+              <p className="text-xs text-muted-foreground">{date}</p>
               <ul className="mt-1 space-y-1">
                 {dayEntries.map((entry) => (
                   <li key={entry.id} className="flex items-center gap-2 text-xs">
                     <SourceIcon source={entry.source} className="h-3 w-3" />
-                    <span className="font-mono tabular-nums">{formatDuration(entry.minutes)}</span>
+                    <span className="tabular-nums">{formatHoursAndMinutes(entry.minutes)}</span>
                     {entry.score != null && (
                       <span aria-hidden="true">{getScoreEmoji(entry.score)}</span>
                     )}

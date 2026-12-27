@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import ExecutionModeOverlay from "@/components/today/ExecutionModeOverlay";
+import FocusQueueOverlay from "@/components/today/FocusQueueOverlay";
 import NewTaskModal from "@/components/today/NewTaskModal";
 import TaskCard from "@/components/today/TaskCard";
 import TaskDetailModal from "@/components/today/TaskDetailModal";
@@ -27,19 +27,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("a Task card completes, opens, focuses and changes the subtasks of its Task", () => {
+it("a Task card completes, opens and changes the subtasks of its Task", () => {
   const actions = show(<TaskCard task={report} />);
-  const [subtaskBox, taskBox] = screen.getAllByRole("checkbox");
+  const [taskBox, subtaskBox] = screen.getAllByRole("checkbox");
   fireEvent.click(subtaskBox);
   expect(actions.updateSubtask).toHaveBeenCalledWith(1, 5, { completed: true });
   fireEvent.click(taskBox);
   expect(actions.setTaskCompletion).toHaveBeenCalledWith(1, true);
-  click("subtask");
+  click("Add subtask");
   fireEvent.change(screen.getByPlaceholderText("Subtask title"), { target: { value: "Proofread" } });
   fireEvent.submit(screen.getByPlaceholderText("Subtask title"));
   expect(actions.addSubtask).toHaveBeenCalledWith(1, "Proofread");
-  click("Start focus session");
-  expect(actions.openFocus).toHaveBeenCalledWith(report);
 
   expect(actions.openDetail).not.toHaveBeenCalled(); // none of those also open the Task
   fireEvent.click(screen.getByText("Write report"));
@@ -60,7 +58,7 @@ it("the Task details edit the Task and its subtasks, and close after deleting it
   expect(actions.updateSubtask).toHaveBeenCalledWith(1, 5, { completed: true });
   click("Delete subtask");
   expect(actions.removeSubtask).toHaveBeenCalledWith(1, 5);
-  click("Focus");
+  click("Focus mode");
   expect(actions.openFocus).toHaveBeenCalledWith(report);
 
   expect(onOpenChange).not.toHaveBeenCalled();
@@ -69,13 +67,13 @@ it("the Task details edit the Task and its subtasks, and close after deleting it
   expect(onOpenChange).toHaveBeenCalledWith(false);
 });
 
-it("Execution Mode saves notes and subtasks, and marks the Task done", () => {
+it("Focus mode saves notes and subtasks, and marks the Task done", () => {
   vi.useFakeTimers();
-  const actions = show(<ExecutionModeOverlay open tasks={[report]} onOpenChange={() => {}} />);
-  fireEvent.change(screen.getByPlaceholderText("Jot down notes while you work..."), { target: { value: "Ask Sam" } });
+  const actions = show(<FocusQueueOverlay open tasks={[report]} onOpenChange={() => {}} />);
+  fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Ask Sam" } });
   vi.advanceTimersByTime(1_000);
   expect(actions.updateTask).toHaveBeenCalledWith(1, { description: "Ask Sam" });
-  click("Outline");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Outline" }));
   expect(actions.updateSubtask).toHaveBeenCalledWith(1, 5, { completed: true });
   click("Mark done");
   expect(actions.setTaskCompletion).toHaveBeenCalledWith(1, true);
@@ -95,8 +93,17 @@ it("the new Task dialog adds a Task to its day", () => {
   const actions = show(<NewTaskModal dateKey={DAY} onOpenChange={() => {}} />);
   const title = screen.getByLabelText("Task title");
   fireEvent.change(title, { target: { value: "Water plants" } });
+  const next = screen.getByLabelText("Add subtask");
+  for (const value of ["Fill the can", "Changed my mind", "Kitchen"]) {
+    fireEvent.change(next, { target: { value } });
+    fireEvent.keyDown(next, { key: "Enter" });
+  }
+  expect(actions.addTask).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText("Remove subtask 2"));
+  fireEvent.change(next, { target: { value: "Typed but not entered" } });
   fireEvent.submit(title);
   expect(actions.addTask).toHaveBeenCalledWith(DAY, "Water plants", {
     description: null, category: null, plannedMinutes: null, priority: "NORMAL",
+    subtasks: ["Fill the can", "Kitchen", "Typed but not entered"],
   });
 });

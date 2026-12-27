@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import PillToggle from '@/components/PillToggle'
 import EntryRow from '@/components/time/EntryRow'
-import { formatDuration } from '@/lib/utils'
+import { formatHoursAndMinutes } from '@/lib/utils'
 import { byDay } from '@/timeEntries/timeEntries'
 import { useAllTimeEntries } from '@/timeEntries/useTimeEntries'
 
@@ -15,7 +15,7 @@ export default function TimeHistory() {
   const days = byDay(focusOnly ? entries.filter((entry) => entry.source === 'FOCUS') : entries)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PillToggle
         label="Show"
         options={[
@@ -33,7 +33,7 @@ export default function TimeHistory() {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading your time...</p>
+        <p className="text-sm text-muted-foreground">Loading your time…</p>
       ) : days.length === 0 ? (
         !errorMessage && (
           <p className="text-sm text-muted-foreground">
@@ -45,13 +45,13 @@ export default function TimeHistory() {
       ) : (
         days.map((day) => (
           <section key={day.date} aria-labelledby={`day-${day.date}`}>
-            <div className="mb-2 flex items-baseline justify-between gap-3 border-b border-border pb-1">
-              <h2 id={`day-${day.date}`} className="text-sm font-semibold text-foreground">
+            <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
+              <h2 id={`day-${day.date}`} className="text-lg font-semibold tracking-tight text-foreground">
                 {format(parseISO(day.date), 'EEE d MMM yyyy')}
               </h2>
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatDuration(day.minutes)}</span>
+              <span className="text-sm text-muted-foreground">{formatHoursAndMinutes(day.minutes)}</span>
             </div>
-            <ul className="space-y-2">
+            <ul className="divide-y divide-border rounded-lg bg-card px-4 shadow-md sm:px-5 [&>li]:py-4">
               {day.entries.map((entry) => (
                 <EntryRow key={entry.id} entry={entry} />
               ))}

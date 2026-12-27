@@ -8,9 +8,9 @@ test('time tracked while the server is unreachable is saved after the page is re
   const task = await openTask(page, 'Work on the train');
 
   await page.route(`${API_URL}/**`, (route) => route.abort());
-  await task.getByRole('button', { name: 'Start timer' }).click();
+  await task.getByRole('button', { name: 'Start stopwatch' }).click();
   await page.clock.fastForward('12:00');
-  await task.getByRole('button', { name: 'Stop timer' }).click();
+  await task.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByText("Your tracked time isn't saved yet")).toBeVisible();
 
   await page.unroute(`${API_URL}/**`);
@@ -31,9 +31,9 @@ test('time is saved once when the reply is lost and the connection comes back', 
     if (['PUT', 'POST'].includes(route.request().method())) await route.fetch();
     await (route.request().method() === 'GET' ? route.continue() : route.abort());
   });
-  await task.getByRole('button', { name: 'Start timer' }).click();
+  await task.getByRole('button', { name: 'Start stopwatch' }).click();
   await page.clock.fastForward('06:00');
-  await task.getByRole('button', { name: 'Stop timer' }).click();
+  await task.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByText("Your tracked time isn't saved yet")).toBeVisible();
 
   await page.unroute(`${API_URL}/**`);
@@ -52,15 +52,15 @@ test('two tabs show and control the same Run, and save it once', async ({ page, 
   await openToday(otherPage);
   const second = await openTask(otherPage, 'Shared work');
 
-  await first.getByRole('button', { name: 'Start timer' }).click();
-  await expect(second.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await first.getByRole('button', { name: 'Start stopwatch' }).click();
+  await expect(second.getByRole('button', { name: 'Pause' })).toBeVisible();
 
   await page.clock.fastForward('09:00'); // both tabs share this clock
-  await second.getByRole('button', { name: 'Stop timer' }).click();
+  await second.getByRole('button', { name: 'Stop', exact: true }).click();
 
-  await expect(first.getByRole('button', { name: 'Stop timer' })).toBeHidden();
+  await expect(first.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
   await expect.poll(async () => (await savedTask(page, id)).actualMinutes).toBe(9);
-  await expect(first.getByRole('button', { name: '9:00', exact: true })).toBeVisible(); // its total caught up
+  await expect(first.getByRole('button', { name: '9m spent', exact: true })).toBeVisible(); // its total caught up
   await expect
     .poll(async () => (await savedEntries(page)).filter((entry) => entry.taskId === id))
     .toEqual([expect.objectContaining({ source: 'STOPWATCH', minutes: 9 })]);
@@ -106,9 +106,9 @@ test('Task changes and time tracked while the server is unreachable survive clos
   await page.getByRole('dialog').getByLabel('Task title').fill('Added offline');
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click();
   const added = await openTask(page, 'Added offline');
-  await added.getByRole('button', { name: 'Start timer' }).click();
+  await added.getByRole('button', { name: 'Start stopwatch' }).click();
   await page.clock.fastForward('08:00');
-  await added.getByRole('button', { name: 'Stop timer' }).click();
+  await added.getByRole('button', { name: 'Stop', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(added).toBeHidden();
   const known = await openTask(page, 'Known to the server');

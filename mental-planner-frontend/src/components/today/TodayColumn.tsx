@@ -5,7 +5,7 @@ import { format } from 'date-fns'
 import { Plus } from 'lucide-react'
 import TaskCard from './TaskCard'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn, formatHoursAndMinutes } from '@/lib/utils'
 import { useRun } from '@/timer/useRun'
 import { makeQueueId } from '@/lib/timeline-drag-ids'
 import type { TaskResponseDTO } from '@/types'
@@ -29,13 +29,6 @@ interface TodayColumnProps {
   onRequestAddTask: () => void
 }
 
-/** "1:34" style hours:minutes, matching Sunsama's planned/actual readout. */
-function formatHoursMinutes(totalMinutes: number) {
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = Math.round(totalMinutes % 60)
-  return `${hours}:${String(minutes).padStart(2, '0')}`
-}
-
 export default function TodayColumn({
   date,
   tasks,
@@ -51,14 +44,12 @@ export default function TodayColumn({
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <div className="flex items-baseline justify-between gap-2 px-1">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">{format(date, 'EEEE')}</h2>
-          <p className="text-xs text-muted-foreground">{format(date, 'MMMM d')}</p>
-        </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">{format(date, 'EEEE d MMMM')}</h2>
         {tasks.length > 0 && (
-          <span className="font-mono text-sm tabular-nums text-muted-foreground">
-            {formatHoursMinutes(actualTotal)} / {formatHoursMinutes(plannedTotal)}
+          <span className="text-sm text-muted-foreground">
+            {formatHoursAndMinutes(Math.max(0, Math.floor(actualTotal)))}
+            {plannedTotal > 0 ? ` of ${formatHoursAndMinutes(plannedTotal)}` : ' spent'}
           </span>
         )}
       </div>
@@ -68,7 +59,7 @@ export default function TodayColumn({
        * bar at all (silently "not working" rather than showing an empty track). */}
       {tasks.length > 0 && (
         <div
-          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted"
+          className="mt-3 h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-muted"
           role="progressbar"
           aria-valuenow={Math.round(progressPct)}
           aria-valuemin={0}
@@ -82,28 +73,14 @@ export default function TodayColumn({
         </div>
       )}
 
-      <div className="px-1 pb-2 pt-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 w-full justify-start px-2 text-xs text-muted-foreground hover:text-foreground"
-          onClick={onRequestAddTask}
-          disabled={isLoading}
-        >
-          <Plus className="mr-1 h-3.5 w-3.5" />
-          Add task
-        </Button>
-      </div>
-
-      <div className="flex-1 space-y-2 overflow-y-auto px-1 pb-3">
+      <div className="min-h-0 space-y-2 overflow-y-auto px-1 pb-1 pt-3">
         {isLoading ? (
           <div className="space-y-2" aria-hidden>
             <div className="h-14 animate-pulse rounded-md bg-muted/60" />
             <div className="h-14 animate-pulse rounded-md bg-muted/40" />
           </div>
         ) : tasks.length === 0 ? (
-          <p className="px-1 py-4 text-xs text-muted-foreground">Nothing scheduled for today.</p>
+          <p className="px-1 py-2 text-sm text-muted-foreground">Nothing planned yet. Add one thing to start with.</p>
         ) : (
           tasks.map((task) => (
             <DraggableTaskCard
@@ -113,6 +90,18 @@ export default function TodayColumn({
           ))
         )}
       </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="mt-1 h-8 shrink-0 justify-start gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+        onClick={onRequestAddTask}
+        disabled={isLoading}
+      >
+        <Plus aria-hidden="true" />
+        Add task
+      </Button>
     </div>
   )
 }

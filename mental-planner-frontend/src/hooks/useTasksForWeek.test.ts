@@ -25,6 +25,9 @@ function heldReply<T>() {
   return { promise, reply, fail };
 }
 
+/** In a week that openPlanner does not load. */
+const LATER = "2027-01-04";
+
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
@@ -59,6 +62,38 @@ describe("a Task the server hasn't confirmed yet", () => {
     await waitFor(() => expect(api.updateTask).toHaveBeenCalled());
     expect(api.updateTask.mock.calls[0][0]).toBe(7);
     expect(titles()).toEqual(["Renamed"]);
+  });
+
+  it.each([
+    ["is", DAY],
+    ["isn't", LATER],
+  ])("is added with its Subtasks in order when its day %s loaded", async (_, day) => {
+    const { api, result } = await openPlanner([]);
+    api.createTask.mockImplementation(async (request) => task({ id: 7, ...request }));
+    api.createSubtask.mockImplementation(async (taskId, request) => ({ ...request, taskId, id: 20 + request.sortOrder }));
+
+    act(() => result.current.addTask(day, "New", { subtasks: ["First", " ", "Second "] }));
+
+    const { changeQueue } = await import("@/tasks/changeQueue");
+    await waitFor(() => expect(changeQueue.pending()).toEqual([]));
+    expect(api.createSubtask.mock.calls.map(([taskId, { title, sortOrder }]) => [taskId, title, sortOrder])).toEqual([
+      [7, "First", 0],
+      [7, "Second", 1],
+    ]);
+  });
+
+  it("takes its Subtasks with it if it can't be added", async () => {
+    const { api, result, titles } = await openPlanner([]);
+    api.createTask.mockRejectedValue(new Error("nope"));
+
+    act(() => result.current.addTask(DAY, "New", { subtasks: ["First", "Second"] }));
+
+    const { changeQueue } = await import("@/tasks/changeQueue");
+    await waitFor(() => expect(changeQueue.pending()).toEqual([]));
+    expect(titles()).toEqual([]);
+    expect(api.createSubtask).not.toHaveBeenCalled();
+    const { toast } = await import("sonner");
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
   it("disappears with a single message if it can't be added, along with edits to it", async () => {
@@ -154,7 +189,6 @@ describe("moving a Task", () => {
 });
 
 describe("a day outside the loaded week", () => {
-  const LATER = "2027-01-04";
   // Tasks this page can't see, as they'd be if added or arranged while that week was open.
   const alreadyThere = [0, 1, 40];
 

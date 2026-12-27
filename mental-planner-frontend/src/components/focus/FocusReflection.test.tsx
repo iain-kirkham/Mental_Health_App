@@ -21,8 +21,8 @@ async function finishFocusSession() {
   await act(() => vi.advanceTimersByTimeAsync(60_000));
 }
 const form = () => screen.queryByRole("heading", { name: "How did that session go?" });
-const score = () => screen.getByLabelText<HTMLInputElement>("Session score");
-const notes = () => screen.getByLabelText<HTMLTextAreaElement>("Session notes");
+const score = (label: string) => screen.getByRole<HTMLInputElement>("radio", { name: label });
+const notes = () => screen.getByLabelText<HTMLTextAreaElement>("Notes");
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 async function press(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
@@ -58,10 +58,10 @@ afterEach(() => {
 it("asks about a completed Focus session and saves the answer to its entry", async () => {
   expect(form()).toBeNull();
   await finishFocusSession();
-  type(score(), "5");
+  fireEvent.click(score("Great"));
   type(notes(), "  Quiet room  ");
-  fireEvent.click(screen.getByRole("button", { name: "Toggle energizing rating" }));
-  await press("Save session");
+  fireEvent.click(screen.getByRole("button", { name: "Energised" }));
+  await press("Save");
 
   expect(saveReflection).toHaveBeenCalledExactlyOnceWith(
     1, { score: 5, notes: "Quiet room", energyRating: "ENERGIZING" }, expect.any(Function)
@@ -70,15 +70,15 @@ it("asks about a completed Focus session and saves the answer to its entry", asy
   expect(form()).toBeNull();
 });
 
-it("starts each session with an empty form, even after the last one was cancelled", async () => {
+it("starts each session with an empty form, even after the last one was skipped", async () => {
   await finishFocusSession();
-  type(score(), "1");
+  fireEvent.click(score("Rough"));
   type(notes(), "About the first");
-  await press("Cancel");
+  await press("Skip");
   expect(form()).toBeNull();
 
   await finishFocusSession();
-  expect(score().value).toBe("3");
+  expect(screen.getAllByRole<HTMLInputElement>("radio").some((it) => it.checked)).toBe(false);
   expect(notes().value).toBe("");
 });
 
@@ -87,12 +87,13 @@ it("keeps an answer with its own session when another completes before it is sav
   type(notes(), "About the first");
   await finishFocusSession();
   expect(notes().value).toBe("About the first");
-  await press("Save session");
+  await press("Save");
   expect(saveReflection).toHaveBeenLastCalledWith(1, expect.objectContaining({ notes: "About the first" }), expect.anything());
 
   expect(notes().value).toBe("");
-  await press("Save session");
-  expect(saveReflection).toHaveBeenLastCalledWith(2, expect.objectContaining({ notes: null }), expect.anything());
+  fireEvent.click(score("Okay"));
+  await press("Save");
+  expect(saveReflection).toHaveBeenLastCalledWith(2, { score: 3, notes: null, energyRating: null }, expect.anything());
   expect(form()).toBeNull();
 });
 
@@ -100,13 +101,13 @@ it("keeps the answer until the session itself can be saved", async () => {
   server.offline = true;
   await finishFocusSession();
   type(notes(), "Written offline");
-  await press("Save session");
+  await press("Save");
   expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("isn't saved yet"));
   expect(notes().value).toBe("Written offline");
   expect(saveReflection).not.toHaveBeenCalled();
 
   server.offline = false;
-  await press("Save session");
+  await press("Save");
   expect(saveReflection).toHaveBeenCalledWith(1, expect.objectContaining({ notes: "Written offline" }), expect.anything());
   expect(form()).toBeNull();
 });
@@ -115,7 +116,20 @@ it("keeps the answer when saving it fails", async () => {
   saveReflection.mockRejectedValueOnce(new Error("Score must be at most 5"));
   await finishFocusSession();
   type(notes(), "Keep me");
-  await press("Save session");
+  await press("Save");
   expect(toast.error).toHaveBeenCalledWith("Score must be at most 5");
   expect(notes().value).toBe("Keep me");
+});
+
+it("doesn't make up a score, or lose an answer to the Escape key", async () => {
+  await finishFocusSession();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+  type(notes(), "Only notes");
+  fireEvent.keyDown(notes(), { key: "Escape" });
+  await press("Save");
+  expect(saveReflection).toHaveBeenCalledWith(1, { score: null, notes: "Only notes", energyRating: null }, expect.anything());
+
+  await finishFocusSession();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(form()).toBeNull();
 });

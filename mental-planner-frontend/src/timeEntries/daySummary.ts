@@ -5,6 +5,8 @@ export type DayRow = {
   /** Null for the time tracked without a Task. */
   taskId: number | null;
   title: string;
+  /** Null if it has none, or if the Task is scheduled for another day. */
+  category: string | null;
   /** Whether the Task is scheduled for this day, rather than just having had time spent on it. */
   scheduled: boolean;
   completed: boolean;
@@ -40,6 +42,7 @@ export function summariseDay(tasks: TaskResponseDTO[], entries: TaskTimeEntryRes
       return {
         taskId: task.id,
         title: task.title || "Untitled task",
+        category: task.category,
         scheduled: true,
         completed: task.completed,
         plannedMinutes: task.plannedMinutes || null,
@@ -52,6 +55,7 @@ export function summariseDay(tasks: TaskResponseDTO[], entries: TaskTimeEntryRes
     .map(([taskId, spent]): DayRow => ({
       taskId,
       title: taskId === null ? "No Task" : spent[0].taskTitle || "Untitled task",
+      category: null,
       scheduled: false,
       completed: false,
       plannedMinutes: null,

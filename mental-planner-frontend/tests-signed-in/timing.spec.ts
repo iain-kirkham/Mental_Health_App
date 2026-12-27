@@ -7,23 +7,23 @@ test('pausing then stopping a Stopwatch run saves one entry for the whole Run', 
   const id = await addTask(page, 'Write the report');
   const task = await openTask(page, 'Write the report');
 
-  await task.getByRole('button', { name: 'Start timer' }).click();
+  await task.getByRole('button', { name: 'Start stopwatch' }).click();
   await page.clock.fastForward('10:00');
-  await task.getByRole('button', { name: 'Pause timer' }).click();
+  await task.getByRole('button', { name: 'Pause' }).click();
   await expect.poll(async () => (await savedTask(page, id)).actualMinutes).toBe(10);
 
   await page.clock.fastForward('30:00'); // a break doesn't count
-  await task.getByRole('button', { name: 'Start timer' }).click();
+  await task.getByRole('button', { name: 'Resume' }).click();
   await page.clock.fastForward('05:00');
-  await task.getByRole('button', { name: 'Stop timer' }).click();
+  await task.getByRole('button', { name: 'Stop', exact: true }).click();
 
-  await expect(task.getByRole('button', { name: 'Stop timer' })).toBeHidden();
+  await expect(task.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
   await expect.poll(async () => (await savedTask(page, id)).actualMinutes).toBe(15);
   await expect
     .poll(async () => (await savedEntries(page)).filter((entry) => entry.taskId === id))
     .toEqual([expect.objectContaining({ source: 'STOPWATCH', minutes: 15 })]);
 
-  await task.getByRole('button', { name: 'View time history' }).click();
+  await task.getByRole('button', { name: 'Time history' }).click();
   await expect(task.getByRole('button', { name: 'Delete time entry' })).toHaveCount(1);
 });
 
@@ -32,7 +32,7 @@ test('completing a Task while it is being timed keeps its time', async ({ page }
   const id = await addTask(page, 'Reply to emails');
   const task = await openTask(page, 'Reply to emails');
 
-  await task.getByRole('button', { name: 'Start timer' }).click();
+  await task.getByRole('button', { name: 'Start stopwatch' }).click();
   await page.clock.fastForward('15:00');
   await task.getByRole('checkbox').first().click();
 
@@ -42,7 +42,7 @@ test('completing a Task while it is being timed keeps its time', async ({ page }
       return { completed, actualMinutes };
     })
     .toEqual({ completed: true, actualMinutes: 15 });
-  await expect(task.getByRole('button', { name: 'Stop timer' })).toBeHidden();
+  await expect(task.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
   await expect
     .poll(async () => (await savedEntries(page)).filter((entry) => entry.taskId === id))
     .toEqual([expect.objectContaining({ source: 'STOPWATCH', minutes: 15 })]);
@@ -54,7 +54,7 @@ test('deleting a Task while it is being timed keeps the time without a Task', as
   const before = (await savedEntries(page)).map((entry) => entry.id);
   const task = await openTask(page, 'Abandoned idea');
 
-  await task.getByRole('button', { name: 'Start timer' }).click();
+  await task.getByRole('button', { name: 'Start stopwatch' }).click();
   await page.clock.fastForward('07:00');
   await task.getByRole('button', { name: 'Delete', exact: true }).click();
 
@@ -63,7 +63,7 @@ test('deleting a Task while it is being timed keeps the time without a Task', as
     .poll(async () => (await savedEntries(page)).filter((entry) => !before.includes(entry.id)))
     .toEqual([expect.objectContaining({ source: 'STOPWATCH', minutes: 7, taskId: null })]);
 
-  await page.goto('/focus/history');
+  await page.goto('/timer/history');
   await page.getByRole('button', { name: 'All entries' }).click();
   const run = page.getByRole('listitem').filter({ hasText: '7 minute stopwatch run' }).filter({ hasText: 'No Task' }).first();
   await expect(run).toBeVisible();
@@ -76,21 +76,24 @@ test('a finished Focus session is saved with its reflection and listed in the hi
   const id = await addTask(page, 'Study chapter three');
   const task = await openTask(page, 'Study chapter three');
 
-  await task.getByRole('button', { name: '10', exact: true }).click();
-  await task.getByRole('button', { name: 'Start focus session' }).click();
+  await task.getByRole('button', { name: '10 min' }).click();
+  await task.getByRole('button', { name: 'Start session' }).click();
   await page.clock.fastForward('10:01');
 
   await expect(page.getByRole('heading', { name: 'How did that session go?' })).toBeVisible();
   await expect.poll(async () => (await savedTask(page, id)).actualMinutes).toBe(10);
-  await page.keyboard.press('Escape'); // close Task detail, which is open behind the prompt
-  await page.getByLabel('Session score').fill('4');
-  await page.getByLabel('Session notes').fill('Phone in another room');
-  await page.getByRole('button', { name: 'Save session' }).click();
+  const prompt = page.getByRole('dialog', { name: 'How did that session go?' }); // over Task detail, still open
+  await expect(prompt).toContainText('10 minutes on Study chapter three');
+  await prompt.getByText('Good', { exact: true }).click();
+  await prompt.getByLabel('Notes').fill('Phone in another room');
+  await prompt.getByRole('button', { name: 'Save' }).click();
+  await expect(prompt).toBeHidden();
+  await expect(task.getByLabel('Task title')).toHaveValue('Study chapter three');
 
   await expect
     .poll(async () => (await savedEntries(page)).filter((entry) => entry.taskId === id))
     .toEqual([expect.objectContaining({ source: 'FOCUS', minutes: 10, score: 4, notes: 'Phone in another room' })]);
-  await page.goto('/focus/history');
+  await page.goto('/timer/history');
   const row = page.getByRole('listitem').filter({ hasText: 'Study chapter three' });
   await expect(row).toContainText('10m, no estimate');
   await row.getByRole('button').click();
@@ -106,11 +109,11 @@ test('editing a Task never overwrites time this page has not heard about', async
   const id = await addTask(page, 'Draft the talk');
   const task = await openTask(page, 'Draft the talk');
 
-  await task.getByRole('button', { name: '0:00', exact: true }).first().click(); // Actual, then Planned
+  await task.getByRole('button', { name: '0m spent' }).click();
   await task.getByRole('spinbutton').fill('45');
   await task.getByRole('spinbutton').press('Enter');
   await expect.poll(async () => (await savedTask(page, id)).actualMinutes).toBe(45);
-  await expect(task.getByRole('button', { name: '45:00', exact: true })).toBeVisible();
+  await expect(task.getByRole('button', { name: '45m spent', exact: true })).toBeVisible();
 
   // More time is saved from another device, while this page still shows 45.
   const token = await page.evaluate(() => window.Clerk.session?.getToken() ?? null);

@@ -1,202 +1,146 @@
 # ADHD Focus Companion
 
-> [!WARNING]
-> **🚧 Work in Progress 🚧**
-> This project is currently under active development. Expect frequent changes, breaking updates, and incomplete features. It is not yet ready for production use.
+A calm weekly planner and focus timer, built for days that don't go to plan. Move tasks around freely, focus on one thing at a time, and see where the time really went.
 
-## About
+**[Try the live demo](https://planner.iainkirkham.dev)**: press "Try the demo" on the home page. There is no sign-up, and you get your own temporary copy with made-up tasks. The first load can take up to half a minute if nobody has used the app for a while.
 
-A planner and focus timer designed with ADHD in mind. Instead of rigid time-blocking and planning, this app focuses on tools that work *with* ADHD brains: a flexible weekly planner, and Focus sessions to manage hyperfocus.
+![Today's view: the day's tasks on the left, and a timeline on the right with three of them placed at set times](docs/images/today.png)
 
-## Getting Started
+## What it does
 
-To get this project up and running locally, you need a combination of Docker Compose for the database and direct pnpm and Java for the frontend and backend.
+### Plan the week, then change your mind
 
-### Prerequisites
+Drag tasks between days, and add subtasks, priorities and coloured categories. Today gets the most room. You can also place its tasks on a timeline and stretch them to fit.
 
-Ensure you have the following installed:
+![Week view: a column of tasks for each day, with today's column wider than the rest](docs/images/week.png)
 
-- **[Docker](https://docs.docker.com/get-started/get-docker/)**
-- **[Docker Compose](https://docs.docker.com/compose/install/)**
-- **[Git](https://git-scm.com/)**
-- **[Pnpm](https://pnpm.io/)**
-- **[Java 21 or later](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html)**
+### Focus on one thing
 
-### Running the Application
+Focus mode fills the screen with a single task, its subtasks and its notes. Instead of a ticking countdown, the timer card slowly fills with the task's colour.
+
+![Focus mode: one task with its subtasks and notes, beside a timer card partly filled with colour that says how many minutes are left](docs/images/focus.png)
+
+When a session ends, you can say how it went and whether it left you energised or drained.
+
+<img src="docs/images/after-session.png" width="480" alt="The question asked after a session: five faces from Rough to Great, a choice of Energised or Drained, and a box for notes">
+
+### See where the time went
+
+Each day's tasks are drawn to the same scale, with the time spent over the time planned.
+
+![Time history for one day: a bar for each task, one shorter than its plan and one longer](docs/images/history.png)
+
+### Pick up where you left off
+
+- **Offline:** changes to tasks are kept in the browser, even if you close it, and saved once you reconnect.
+- **On another device:** start a timer on a laptop and pause it on a phone.
+
+## Designed to be calm
+
+Many timers and planners add pressure. This one tries not to:
+
+- **Nothing ticks.** Time is shown in whole minutes, in words: "About 50 minutes left".
+- **Going over isn't a failure.** There are no red warnings, only a small gap in the bar where the plan ended.
+- **Ratings are optional,** and nothing is filled in for you.
+- **Colour means something.** A task's category colour follows it from the planner to the timer to the history.
+
+## How it's built
+
+| | |
+|---|---|
+| **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, dnd-kit; hosted on Vercel |
+| **Backend** | Spring Boot 4.1, Java 21, Spring Data JPA, Spring Security; hosted on Heroku |
+| **Database** | PostgreSQL, with Flyway migrations |
+| **Sign-in** | Clerk; the backend checks each request's token itself |
+| **Tests** | Vitest and Playwright; JUnit and Testcontainers |
+
+Some parts that took more thought:
+
+- **Each person's text is encrypted with their own key.** Task titles, descriptions, categories, subtasks and session notes are encrypted with AES-256-GCM before they reach the database. Each person's key is itself encrypted with a master key held outside the database, so a leaked database copy doesn't reveal what anyone wrote. Dates, durations and ratings are not encrypted. The [encryption plan](docs/security/data-at-rest-encryption-plan.md) covers the design and its limits.
+- **Timers survive several devices and lost connections.** A device sends the whole state of its timer instead of "start" and "stop" events, so messages can arrive late or twice without time being lost or counted twice. [ADR 0003](docs/adr/0003-server-tracked-runs.md) explains the trade-offs.
+- **Deleting an account deletes its data.** This also works when the account is removed from Clerk's side: Clerk sends a webhook, and the backend checks its signature and age before deleting anything.
+- **Every demo visitor gets a separate account,** so nobody sees what someone else typed. Old demo accounts are cleaned up through the same webhook.
+- **Pull requests run the whole app.** GitHub Actions runs type checks, linting, unit tests, backend tests against a real PostgreSQL, and browser tests that sign in through Clerk. Merging to `master` deploys it.
+
+Other decisions are recorded in [`docs/adr`](docs/adr), and [`CONTEXT.md`](CONTEXT.md) defines the terms used in the code.
+
+## Ideas for later
+
+- **Hyperfocus log:** which activities lead to deep focus
+- **Body doubling:** a shared timer for working alongside someone
+- **Forgiving habit streaks:** a missed day doesn't reset everything
+- **Patterns:** how energy, activities and time relate
+
+## Running it locally
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose, [pnpm](https://pnpm.io/), Java 21, and a free [Clerk](https://clerk.com) application for sign-in.
 
 1.  **Clone the repository:**
     ```bash
-    git clone [your-repo-url]
-    cd "Mental Health App"
+    git clone https://github.com/iain-kirkham/Mental_Health_App.git
+    cd Mental_Health_App
     ```
-2.  **Create `.env` files**:
-    You'll need two `.env` files for the application to run correctly:
+2.  **Create two settings files.** Git ignores both.
 
-    * **Backend and PostgreSQL (`.env`)**:
-      Copy `.env.example` to `.env` in the repo root, alongside `docker-compose.yml`. It contains the PostgreSQL credentials shared by the database and the Spring Boot backend:
-        ```
-        POSTGRES_USER=developer
-        POSTGRES_PASSWORD=password
-        POSTGRES_DB=mental_planner
-        DB_USERNAME=developer
-        DB_PASSWORD=password
-        ```
-    * **Frontend (`mental-planner-frontend/.env.local`)**:
-        ```
-        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
-        CLERK_SECRET_KEY=your_clerk_secret_key
-        ```
-3.  **Start PostgreSQL with Docker Compose:**
-    This starts just the database on port 5432, for use with the backend and frontend running directly on your machine.
+    `.env` in the repo root, for the database and backend:
+    ```
+    POSTGRES_USER=developer
+    POSTGRES_PASSWORD=password
+    POSTGRES_DB=mental_planner
+    DB_USERNAME=developer
+    DB_PASSWORD=password
+    # Your own key, from: openssl rand -base64 32
+    APP_MASTER_KEY=
+    # From your Clerk application's API keys page
+    CLERK_ISSUER_URL=https://your-instance.clerk.accounts.dev
+    CLERK_JWKS_URI=https://your-instance.clerk.accounts.dev/.well-known/jwks.json
+    ```
+    `mental-planner-frontend/.env.local`:
+    ```
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
+    CLERK_SECRET_KEY=your_clerk_secret_key
+    ```
+3.  **Start PostgreSQL** on port 5432:
     ```bash
     docker compose -f docker-compose-postgres.yml up -d
     ```
-4.  **Run the Backend (Spring Boot):**
-    Navigate into the backend project directory `cd mental-planner-backend`
+4.  **Run the backend** from `mental-planner-backend`. Gradle doesn't read `.env`, so load it into the terminal first.
+
+    Linux/macOS:
     ```bash
-    ./gradlew bootRun # On Linux/macOS
-    gradlew bootRun # On Windows
+    set -a; source ../.env; set +a
+    ./gradlew bootRun
     ```
-5.  **Run the Frontend (Next.js):**
-   Navigate to the frontend project directory `cd mental-planner-frontend`
-   ```bash
-   pnpm install # If you haven't installed dependencies yet
-   pnpm run dev
-   ```
+    Windows (PowerShell):
+    ```powershell
+    Get-Content ../.env | Where-Object { $_ -match '^\w+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "env:$name" $value }
+    .\gradlew.bat bootRun
+    ```
+5.  **Run the frontend** from `mental-planner-frontend`, in another terminal:
+    ```bash
+    pnpm install
+    pnpm dev
+    ```
+6.  **Open** `http://localhost:3000`. The API is at `http://localhost:8080/api`.
 
-6.  **Access the application:**
-    * **Frontend:** `http://localhost:3000`
-    * **Backend API:** `http://localhost:8080` (endpoints under `/api/**`, e.g. `/api/tasks`, `/api/time-entries`)
-
-The application will now be running, and you can interact with the planner and focus timer.
+To stop, press Ctrl+C in both terminals, then run `docker compose -f docker-compose-postgres.yml down`.
 
 > [!NOTE]
-> `docker-compose.yml` in the repo root builds and runs the **full stack** (database, backend, and frontend) in containers instead — useful for a production-like smoke test: `docker compose up --build`.
-
----
+> `docker compose up --build` runs the database, backend and frontend in containers instead, which is closer to production. It also needs the two Clerk keys from `.env.local` in the root `.env`.
 
 ## Testing
 
-**Frontend** (from `mental-planner-frontend`):
-```bash
-pnpm test:unit  # Vitest unit tests
-pnpm test:e2e   # Playwright end-to-end tests, signed out
-pnpm test:e2e:signed-in   # Playwright end-to-end tests, signed in
-```
+Docker must be running for the backend tests and the signed-in browser tests.
 
-The signed-in tests use a real Clerk sign-in and the real backend with a throwaway database, on their own ports (3100 and 8081), so they never touch your dev servers or dev data. They need:
-- Docker running
-- `JAVA_HOME` pointing to Java 21
-- the Clerk **development** keys in `mental-planner-frontend/.env.local`
+| What | Where | Command |
+|---|---|---|
+| Unit tests | `mental-planner-frontend` | `pnpm test:unit` |
+| Browser tests, signed out | `mental-planner-frontend` | `pnpm test:e2e` |
+| Browser tests, signed in | `mental-planner-frontend` | `pnpm test:e2e:signed-in` |
+| Backend tests | `mental-planner-backend` | `./gradlew test` (Windows: `.\gradlew.bat test`) |
 
-The first run creates one Clerk user, `e2e+clerk_test@example.com`, in that development instance, and later runs reuse it.
-
-**Backend** (from `mental-planner-backend`):
-```bash
-./gradlew test # On Linux/macOS
-gradlew test # On Windows
-```
-Backend integration tests use Testcontainers, so Docker must be running.
-
----
+The signed-in tests use a real Clerk sign-in and the real backend with a throwaway database, on their own ports, so they never touch your dev data. They also need `JAVA_HOME` pointing to Java 21, and Clerk **development** keys in `mental-planner-frontend/.env.local`. The first run creates a test user, `e2e+clerk_test@example.com`, in that Clerk instance, and later runs reuse it.
 
 ## Deploying
 
-- **Backend** (`mental-planner-backend`, Spring Boot API) — Heroku, deployed automatically via GitHub Actions (see below)
-- **Frontend** (`mental-planner-frontend`, Next.js web app) — [Vercel](https://vercel.com), deployed automatically on push (configured in the Vercel dashboard, not in this repo)
-
-### Backend: automated via GitHub Actions
-
-Pushes to `master` that touch `mental-planner-backend/**` trigger [`.github/workflows/deploy-backend-heroku.yml`](.github/workflows/deploy-backend-heroku.yml), which builds `mental-planner-backend/Dockerfile`, pushes the image to Heroku's container registry, and releases it via the Platform API. It can also be run manually from the Actions tab (`workflow_dispatch`).
-
-**One-time setup** (already done for `planner-backend`, keep for reference/new environments):
-
-```bash
-heroku create your-backend-app-name
-heroku stack:set container -a your-backend-app-name
-heroku addons:create heroku-postgresql:mini -a your-backend-app-name
-```
-
-Set backend config vars:
-
-```bash
-heroku config:set CORS_ALLOWED_ORIGINS=https://your-frontend-app.vercel.app -a your-backend-app-name
-heroku config:set CLERK_ISSUER_URL=your_clerk_issuer_url -a your-backend-app-name
-heroku config:set CLERK_JWKS_URI=your_clerk_jwks_uri -a your-backend-app-name
-```
-
-**Deletion webhook:** when an account is deleted in Clerk, the backend deletes that person's data. To set it up:
-
-1. In the Clerk dashboard, with the right instance selected, open **Webhooks** and choose **Add Endpoint**.
-2. Set the URL to `https://<your-backend-host>/webhooks/clerk`, and subscribe to `user.deleted` only.
-3. Copy the endpoint's **Signing Secret** into the backend's `CLERK_WEBHOOK_SIGNING_SECRET` config var. Until that is set, the backend refuses every webhook.
-
-**Demo:** "Try the demo" on the home page gives each visitor their own temporary Clerk account, filled with sample data. Accounts more than a day old are deleted the next time someone opens the demo, and their data goes with them through the webhook above, so set that up first.
-
-> The app's stack **must** be `container` — the workflow deploys by pushing a Docker image, not a buildpack build. The backend itself is configured to use Heroku's `PORT` and Postgres `JDBC_DATABASE_*`/`DATABASE_URL` variables automatically (`docker-entrypoint.sh` parses `DATABASE_URL` into the JDBC vars Spring expects).
-
-Add these as **GitHub repo secrets** (Settings → Secrets and variables → Actions) so the workflow can authenticate:
-
-```bash
-heroku authorizations:create -d "github-actions-planner-backend-deploy"
-# copy the Token value from the output, then:
-gh secret set HEROKU_API_KEY --repo <owner>/<repo>   # paste the token when prompted
-gh secret set HEROKU_APP_NAME --repo <owner>/<repo> --body "your-backend-app-name"
-```
-
-After that, every push to `master` under `mental-planner-backend/**` deploys automatically — no manual `git subtree push` needed for the backend.
-
-### Frontend: Vercel
-
-The frontend deploys via Vercel's own GitHub integration (root directory set to `mental-planner-frontend`) — pushes to `master` deploy automatically, no workflow file needed. Set these as Vercel project environment variables (Project Settings → Environment Variables), not in this repo:
-
-- `NEXT_PUBLIC_API_URL` — the backend's Heroku URL
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-- `CLERK_SECRET_KEY`
-
----
-
-## Features
-
-### Current Features
-- **🗂️ Weekly Task Planner:** Drag-and-drop kanban board across the week, with subtasks, priority tagging, per-category color overrides, and a detail view for each task — non-rigid, ADHD-friendly task capture.
-- **☀️ Today View:** A dedicated Today column with a draggable timeline, an Actual-vs-Planned progress bar, and a mobile slide-out drawer for the task queue.
-- **🎯 Focus Mode:** A full-screen execution overlay for working a single task, with inline stopwatch/session tracking and per-task time-tracking history (stopwatch runs, sessions, and manual entries).
-- **🍅 Pomodoro Timer & Session Tracking:** Manage hyperfocus sessions with customizable timers. Rate each session (1-5) to track productivity patterns. Timer state persists globally with a live countdown in the navbar.
-- **🌓 Dark Mode:** Catppuccin Mocha-themed light/dark toggle across the whole UI.
-- **📶 Offline Indicator:** Badge in the page header flags when the app loses connectivity. Task changes made in the meantime are kept in the browser, even if the page is closed, and saved once it reconnects.
-- **🎨 Clean, Responsive UI:** Built with Next.js and shadcn/ui components for a distraction-free experience.
-- **🔒 User Authentication:** Powered by Clerk for secure, personalized tracking. Signing out clears locally cached task data so it isn't left behind on shared devices.
-- **🛡️ Field-Level Encryption at Rest:** Sensitive task, subtask, and focus session fields are encrypted per-user before hitting Postgres, with a backfill path for legacy plaintext rows.
-- **🐳 Dockerized:** Easy environment setup with Docker Compose and PostgreSQL.
-
-### Planned ADHD-Friendly Features
-- **Dopamine Tracking:** Log activities and their impact on your energy/motivation
-- **Hyperfocus Activity Logger:** Track what activities trigger flow states
-- **Body Doubling Support:** Virtual co-working session timer
-- **Habit Streaks (Forgiving):** Track habits with ADHD-friendly grace periods
-- **Pattern Recognition Dashboard:** Visualize connections between energy, activities, and productivity
-
----
-
-## 🛠️ Technologies
-
-* **Frontend:** Next.js 16, TypeScript, React 19, shadcn/ui (Radix primitives), Tailwind CSS 4, TanStack Query, dnd-kit
-* **Backend:** Spring Boot 4.1, Java 21, Spring Data JPA, Spring Security (OAuth2 resource server), Lombok
-* **Database:** PostgreSQL with Flyway migrations
-* **Authentication:** Clerk (JWT validated by the backend as an OAuth2 resource server)
-* **Containerization:** Docker, Docker Compose
-* **Testing:** Vitest and Playwright (frontend); JUnit and Testcontainers (backend)
-
----
-
-## Stopping the Application
-
-To stop the services:
-
-1. Frontend: Go to the terminal running `pnpm run dev` and press Ctrl+C.
-2. Backend: Go to the terminal running `gradlew bootRun` and press Ctrl+C.
-3. Database:
-    ```bash
-    docker compose -f docker-compose-postgres.yml down
-    ```
+Merging to `master` deploys the frontend to Vercel, and the backend to Heroku if it changed. [Deploying](docs/deploying.md) covers setting that up from scratch.
