@@ -6,7 +6,7 @@ import { useCategoryColors, useSetCategoryColor } from "./useCategoryColors";
 
 const { getToken, server } = vi.hoisted(() => ({
   getToken: async () => "token",
-  server: { colors: {} as Record<string, number>, offline: false },
+  server: { colors: {} as Record<string, number>, offline: false, changes: 0 },
 }));
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ getToken, userId: "user_1" }) }));
@@ -20,6 +20,7 @@ vi.mock("@/lib/category-colors-api", () => ({
       if (index === null) delete server.colors[category];
       else server.colors[category] = index;
     }
+    server.changes++;
     return { ...server.colors };
   },
 }));
@@ -33,7 +34,7 @@ function open() {
 
 beforeEach(() => {
   localStorage.clear();
-  Object.assign(server, { colors: {}, offline: false });
+  Object.assign(server, { colors: {}, offline: false, changes: 0 });
 });
 afterEach(cleanup);
 
@@ -65,7 +66,9 @@ it("saves the last of several quick choices, and going back to automatic", async
     result.current.choose("home", null);
   });
 
-  await waitFor(() => expect(server.colors).toEqual({ work: 5 }));
+  // All of them, or the rest would arrive during the next test.
+  await waitFor(() => expect(server.changes).toBe(4));
+  expect(server.colors).toEqual({ work: 5 });
   await waitFor(() => expect(result.current.colors).toEqual({ work: 5 }));
 });
 
