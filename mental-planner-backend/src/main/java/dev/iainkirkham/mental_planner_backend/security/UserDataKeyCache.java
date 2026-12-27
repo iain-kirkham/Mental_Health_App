@@ -41,6 +41,11 @@ public class UserDataKeyCache {
         cache.put(userId, new CachedKey(dataKey, Instant.now().plus(TTL)));
     }
 
+    /** For when the key itself is deleted. */
+    public void remove(String userId) {
+        cache.remove(userId);
+    }
+
     private record CachedKey(SecretKey key, Instant expiresAt) {
         boolean isExpired() {
             return Instant.now().isAfter(expiresAt);
