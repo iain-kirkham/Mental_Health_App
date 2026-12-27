@@ -13,6 +13,22 @@ test.describe('Home Page', () => {
     await expect(page.getByText(/Built for brains that don't do rigid time-blocking/)).toBeVisible();
   });
 
+  test('should give shared links a preview card', async ({ page, request }) => {
+    const og = (name: string) => page.locator(`meta[property="og:${name}"]`);
+    await expect(og('title')).toHaveAttribute('content', 'ADHD Focus Companion');
+    await expect(og('image:alt')).toHaveAttribute('content', /Food shop/);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+
+    const image = new URL((await og('image').getAttribute('content'))!);
+    const response = await request.get(image.pathname + image.search);
+    expect(response.headers()['content-type']).toBe('image/png');
+
+    // Other pages share the picture but keep their own title.
+    await page.goto('/privacy');
+    await expect(og('title')).toHaveAttribute('content', 'Privacy policy - ADHD Focus Companion');
+    await expect(og('image')).toHaveCount(1);
+  });
+
   test('should display both tool links', async ({ page }) => {
     const main = page.getByRole('main');
 

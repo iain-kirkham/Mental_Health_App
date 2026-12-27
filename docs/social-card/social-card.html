@@ -1,0 +1,74 @@
+<!doctype html>
+<!--
+  Source of mental-planner-frontend/src/app/opengraph-image.png, the picture shown when a link to
+  the site is shared. After a change, run this from mental-planner-frontend:
+
+    pnpm exec playwright screenshot -b chromium --viewport-size=1200,630 ../docs/social-card/social-card.html src/app/opengraph-image.png
+
+  Colours are the dark theme's, from globals.css. Text is large because feeds show the picture small.
+-->
+<html lang="en">
+<meta charset="utf-8" />
+<title>Link preview card</title>
+<style>
+  @font-face {
+    font-family: Geist;
+    src: url('../../mental-planner-frontend/src/app/fonts/GeistVF.woff');
+    font-weight: 100 900;
+  }
+  :root {
+    --background: hsl(240 21% 12%);
+    --card: hsl(240 21% 15%);
+    --foreground: hsl(226 64% 88%);
+    --muted: hsl(228 24% 72%);
+    --mauve: 267 84% 81%;
+    --blue: 217 92% 76%;
+    --green: 115 54% 76%;
+    --peach: 23 92% 75%;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    position: relative; width: 1200px; height: 630px; overflow: hidden;
+    background: var(--background); color: var(--foreground); font-family: Geist, sans-serif;
+  }
+  .words { position: absolute; left: 64px; top: 64px; bottom: 64px; width: 520px; display: flex; flex-direction: column; justify-content: space-between; }
+  .name { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; color: hsl(var(--mauve)); }
+  h1 { font-size: 78px; font-weight: 600; line-height: 0.98; letter-spacing: -0.05em; }
+  .about { font-size: 30px; line-height: 1.35; color: var(--muted); }
+  .board { position: absolute; left: 600px; top: 0; width: 600px; height: 630px; padding: 60px 0 0 28px; background: var(--card); display: flex; gap: 24px; }
+  .day { width: 260px; flex: none; }
+  .day h2 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 20px 4px; }
+  .task { height: 136px; margin-bottom: 16px; padding: 20px; border-radius: 12px; border: 2px solid hsl(var(--c) / .4); background: linear-gradient(hsl(var(--c) / .1) 0 0) padding-box, var(--card); display: flex; flex-direction: column; justify-content: space-between; font-size: 27px; letter-spacing: -0.01em; }
+  .task div { display: flex; justify-content: space-between; align-items: center; font-size: 21px; color: var(--muted); }
+  .task b { font-weight: 500; padding: 3px 13px; border-radius: 99px; color: hsl(var(--c)); background: hsl(var(--c) / .18); }
+  .left-behind { opacity: .3; }
+  .gap { height: 136px; margin-bottom: 16px; }
+  .lifted { position: absolute; left: 776px; top: 262px; width: 260px; margin: 0; transform: rotate(-4deg); border-color: hsl(var(--c) / .75); box-shadow: 0 24px 48px hsl(240 23% 5% / .7); }
+  .lifted svg { position: absolute; right: 34px; bottom: -26px; }
+</style>
+<body>
+  <div class="words">
+    <p class="name">ADHD Focus Companion</p>
+    <h1>A calmer way<br />to get through<br />the day.</h1>
+    <p class="about">A planner and focus timer that bends when your day does.</p>
+  </div>
+  <div class="board">
+    <div class="day">
+      <h2>Today</h2>
+      <div class="task" style="--c: var(--blue)">Finish the slides<div>1h 30m<b>#work</b></div></div>
+      <div class="task left-behind" style="--c: var(--green)">Food shop<div>40m<b>#home</b></div></div>
+      <div class="task" style="--c: var(--mauve)">Practise French<div>25m<b>#learning</b></div></div>
+    </div>
+    <div class="day">
+      <h2>Tomorrow</h2>
+      <div class="task" style="--c: var(--green)">Water the plants<div>15m<b>#home</b></div></div>
+      <div class="gap"></div>
+      <div class="task" style="--c: var(--peach)">Long walk<div>1h<b>#health</b></div></div>
+    </div>
+  </div>
+  <div class="task lifted" style="--c: var(--green)">
+    Food shop<div>40m<b>#home</b></div>
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="#fff" stroke="#11111b" stroke-width="1.5" stroke-linejoin="round"><path d="M4 3l7 18 2.6-7.4L21 11z" /></svg>
+  </div>
+</body>
+</html>

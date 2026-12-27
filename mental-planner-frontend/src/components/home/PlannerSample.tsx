@@ -31,10 +31,10 @@ const START: Board = {
   Today: [
     { id: 'slides', title: 'Finish the slides', minutes: 90, category: 'work', color: 'Blue' },
     { id: 'shop', title: 'Food shop', minutes: 40, category: 'home', color: 'Green' },
-    { id: 'spanish', title: 'Practise Spanish', minutes: 25, category: 'learning', color: 'Mauve' },
+    { id: 'french', title: 'Practise French', minutes: 25, category: 'learning', color: 'Mauve' },
   ],
   Tomorrow: [
-    { id: 'garage', title: 'Call the garage', minutes: 15, category: 'home', color: 'Green' },
+    { id: 'plants', title: 'Water the plants', minutes: 15, category: 'home', color: 'Green' },
     { id: 'walk', title: 'Long walk', minutes: 60, category: 'health', color: 'Peach' },
   ],
   'The day after': [{ id: 'notes', title: 'Write up the notes', minutes: 30, category: 'work', color: 'Blue' }],

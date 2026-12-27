@@ -26,8 +26,13 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://planner.iainkirkham.dev"),
   title: "ADHD Focus Companion",
   description: "A planner and focus timer designed with ADHD in mind",
+  // The card shown when a link is shared. Its picture is opengraph-image.png. There is no title or
+  // description here, because every page would inherit them instead of using its own.
+  openGraph: { type: "website", siteName: "ADHD Focus Companion", locale: "en_GB" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
