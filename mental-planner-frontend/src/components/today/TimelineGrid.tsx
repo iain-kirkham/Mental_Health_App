@@ -6,6 +6,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { isToday } from 'date-fns'
 import { X } from 'lucide-react'
 import { cn, formatClock, formatHour } from '@/lib/utils'
+import { NO_DRAG } from '@/hooks/useTaskSensors'
 import { useChannelColor } from '@/hooks/useChannelColor'
 import { GRID_HOURS, GRID_START_HOUR, HOUR_HEIGHT, layoutOf, NOT_BOXED, offsetOf } from '@/lib/time-box'
 import { makeGridId, makeResizeId } from '@/lib/timeline-drag-ids'
@@ -66,7 +67,7 @@ function TimelineBlock({ task, top, height }: TimelineBlockProps) {
         {...moveListeners}
         className={cn(
           liveHeight < 44 ? 'py-0.5' : 'py-1.5',
-          'h-full w-full touch-none cursor-grab overflow-hidden rounded-md border bg-card px-2.5 text-left transition-shadow hover:shadow-md active:cursor-grabbing',
+          'h-full w-full cursor-grab select-none [-webkit-touch-callout:none] overflow-hidden rounded-md border bg-card px-2.5 text-left transition-shadow hover:shadow-md active:cursor-grabbing',
           task.category ? cn(channelColor.cardBorder, channelColor.cardFill) : 'border-border',
           task.completed && 'opacity-50',
           moveIsDragging && 'z-20 opacity-60 shadow-lg'
@@ -84,7 +85,7 @@ function TimelineBlock({ task, top, height }: TimelineBlockProps) {
         </button>
         <button
           type="button"
-          onPointerDown={(event) => event.stopPropagation()}
+          {...NO_DRAG}
           onClick={(event) => {
             event.stopPropagation()
             updateTask(task.id, NOT_BOXED)
@@ -102,6 +103,9 @@ function TimelineBlock({ task, top, height }: TimelineBlockProps) {
         {...resizeListeners}
         className={cn(
           'absolute inset-x-0 bottom-0 z-10 h-2 touch-none cursor-ns-resize rounded-b-md opacity-0 transition-opacity hover:bg-primary/60 group-hover:opacity-100',
+          // Always there to be found on a touch screen, where it is also bigger: a short bar on the edge.
+          'pointer-coarse:-bottom-2 pointer-coarse:h-5 pointer-coarse:bg-transparent! pointer-coarse:opacity-100',
+          'pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-2 pointer-coarse:after:h-1 pointer-coarse:after:w-8 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:rounded-full pointer-coarse:after:bg-muted-foreground/60',
           resizeIsDragging && 'bg-primary/60 opacity-100'
         )}
         aria-label={`Resize ${task.title || 'task'}`}

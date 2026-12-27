@@ -6,9 +6,6 @@ import { useAuth } from '@clerk/nextjs'
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
-  useSensor,
-  useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
@@ -30,6 +27,7 @@ import PageHeader from '@/components/PageHeader'
 import PillToggle from '@/components/PillToggle'
 import useTasksForWeek from '@/hooks/useTasksForWeek'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useTaskSensors } from '@/hooks/useTaskSensors'
 import { TaskActionsProvider } from '@/tasks/taskActions'
 import type { TaskResponseDTO } from '@/types'
 
@@ -86,7 +84,7 @@ export default function PlannerPage() {
     if (week && today) week.scrollTop = today.offsetTop
   }, [viewMode, startDateKey, isLoading])
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const sensors = useTaskSensors()
 
   // Today view only ever shows the real current day, so switching into it also jumps the week
   // navigator to the current week - otherwise today's tasks might not be in the loaded range.
