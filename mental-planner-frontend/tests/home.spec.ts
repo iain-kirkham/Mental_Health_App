@@ -31,6 +31,11 @@ test.describe('Home Page', () => {
     await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
   });
 
+  test('should offer the demo to a signed-out visitor', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'Try the demo' })).toBeEnabled();
+    await expect(page.getByText('No sign-up needed.')).toBeVisible();
+  });
+
   test('should display the footer note', async ({ page }) => {
     await expect(page.getByText('Made by one ADHD brain, for others like it.')).toBeVisible();
   });

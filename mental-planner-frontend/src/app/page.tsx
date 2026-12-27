@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { CalendarDays, Timer } from 'lucide-react';
+import DemoButton from '@/components/demo/DemoButton';
 import PageInset from '@/components/PageInset';
 
 const tools = [
@@ -30,6 +31,7 @@ export default function Home() {
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             Built for brains that don&apos;t do rigid time-blocking - flexible tools instead of a schedule that falls apart the moment something interrupts it.
           </p>
+          <DemoButton />
         </div>
 
         <div className="mt-14 divide-y divide-border border-t border-border">

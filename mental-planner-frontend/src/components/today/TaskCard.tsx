@@ -82,9 +82,10 @@ export default function TaskCard({
       {...dragHandleAttributes}
       {...dragHandleListeners}
     >
-      {/* Top: start time + title + time badge */}
-      <div className="flex items-start gap-2">
-        <div className="flex flex-1 items-baseline gap-1.5 min-w-0">
+      {/* Top: start time + title + time badge, which goes underneath in a narrow week column so
+          that it can't squeeze the title out */}
+      <div className="flex flex-wrap items-start justify-end gap-x-2 gap-y-1">
+        <div className="flex min-w-0 flex-1 basis-32 items-baseline gap-1.5">
           {task.priority !== 'NORMAL' && (
             <span
               className={cn('h-1.5 w-1.5 shrink-0 rounded-full', priorityDotClass(task.priority))}
@@ -96,7 +97,7 @@ export default function TaskCard({
           )}
           <span
             className={cn(
-              'flex-1 truncate text-sm leading-snug transition-colors duration-300 ease-in-out',
+              'line-clamp-2 min-w-0 flex-1 break-words text-sm leading-snug transition-colors duration-300 ease-in-out',
               task.completed ? 'text-muted-foreground line-through' : 'text-foreground'
             )}
           >

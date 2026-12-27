@@ -115,6 +115,10 @@ export default function PrivacyPolicy() {
           deleted. Focus and time history is kept when you delete the task it belongs to, but you can delete those
           entries separately. Our providers may keep logs and recovery copies for a limited time afterwards.
         </p>
+        <p>
+          Trying the demo creates a temporary account with made-up details. After a day it is out of date, and it is
+          deleted with everything in it the next time someone opens the demo. You can also delete it yourself.
+        </p>
       </Section>
 
       <Section title="Your choices and rights">

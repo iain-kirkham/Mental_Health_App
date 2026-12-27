@@ -33,6 +33,9 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
      */
     boolean existsByIdAndUserId(Long id, String userId);
 
+    /** Whether a user has any tasks at all, archived ones included. */
+    boolean existsByUserId(String userId);
+
     /**
      * Batch-fetch tasks by ID, scoped to a specific user, used to validate an entire
      * reorder batch in one query instead of one lookup per item.
