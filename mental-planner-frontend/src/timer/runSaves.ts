@@ -1,5 +1,5 @@
 import { keysStartingWith, readItem, readJson, removeItem, withLock, writeItem } from "@/lib/browserStorage";
-import { hasOldSave, oldSavedMinutes, sendOldSaves, type OldTimerServer } from "./oldSaves";
+import { forgetOldSaves, hasOldSave, oldSavedMinutes, oldSavesOf, sendOldSaves, type OldTimerServer } from "./oldSaves";
 
 /**
  * Keeps this browser's Run and the server's in step, surviving lost connections, closed pages and
@@ -115,17 +115,33 @@ export function addPendingSave(userId: string | null, save: RunSave): void {
   writeItem(PENDING_PREFIX + save.runKey, JSON.stringify({ save, userId } satisfies PendingSave));
 }
 
+/** This user's pending saves, by storage key. */
+const pendingOf = (userId: string | null): string[] =>
+  keysStartingWith(PENDING_PREFIX).filter((key) => {
+    const owner = readJson<PendingSave>(key)?.userId;
+    return owner === null || owner === userId;
+  });
+
+/** Everything of this user's that the server doesn't have yet, by storage key. */
+export const unsavedOf = (userId: string | null): string[] => [...pendingOf(userId), ...oldSavesOf(userId)];
+
+/** Removes this user's tracked time from the browser, saved or not. */
+export async function forgetRuns(userId: string | null): Promise<void> {
+  pendingOf(userId).forEach(removeItem);
+  forgetOldSaves(userId);
+  removeItem(ANNOUNCED_KEY);
+  removeItem(REPLIES_KEY);
+  // A reply that was already on its way may be remembered after that.
+  await withLock("task-run-sync", async () => removeItem(REPLIES_KEY));
+}
+
 /**
  * Sends everything pending for the signed-in user, then calls `follow` with the server's current Run
  * if that is known and the user hasn't done anything newer here. With `ask`, always finds out.
  * Never rejects: what fails stays pending.
  */
 export async function syncRuns(server: TimerServer, follow: (run: ServerRun | null) => void, ask: boolean): Promise<void> {
-  const mine = () =>
-    keysStartingWith(PENDING_PREFIX).filter((key) => {
-      const userId = readJson<PendingSave>(key)?.userId;
-      return userId === null || userId === server.userId;
-    });
+  const mine = () => pendingOf(server.userId);
   const isOver = (key: string) => !!readJson<PendingSave>(key)?.save.endedAt;
 
   await sendOldSaves(server.old, server.userId);
