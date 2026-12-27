@@ -113,7 +113,11 @@ export default function PrivacyPolicy() {
         <p>
           Your data is kept until you delete it or your account. Archived tasks are hidden, not
           deleted. Focus and time history is kept when you delete the task it belongs to, but you can delete those
-          entries separately. Our providers may keep logs and recovery copies for a limited time afterwards.
+          entries separately.
+        </p>
+        <p>
+          Deleted data can stay in our database backups for up to two weeks. Our providers may also keep logs and
+          recovery copies for a limited time.
         </p>
         <p>
           Trying the demo creates a temporary account with made-up details. After a day it is out of date, and it is

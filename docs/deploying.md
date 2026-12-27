@@ -24,6 +24,15 @@ heroku config:set CLERK_ISSUER_URL=your_clerk_issuer_url -a your-backend-app-nam
 heroku config:set CLERK_JWKS_URI=your_clerk_jwks_uri -a your-backend-app-name
 ```
 
+**Backups:** included with the database plan. Schedule a daily one, and check now and then that it is still running, as Heroku doesn't report failures:
+
+```bash
+heroku pg:backups:schedule DATABASE_URL --at "03:00 Europe/London" -a your-backend-app-name
+heroku pg:backups -a your-backend-app-name
+```
+
+Essential plans keep 7 daily backups and 1 weekly one. A backup taken by hand (`heroku pg:backups:capture`) doesn't expire, so delete it within two weeks: the privacy page promises that deleted data is gone from backups by then. Restoring one needs the `APP_MASTER_KEY` that was in use when it was taken.
+
 **Deletion webhook:** when an account is deleted in Clerk, the backend deletes that person's data. To set it up:
 
 1. In the Clerk dashboard, with the right instance selected, open **Webhooks** and choose **Add Endpoint**.
