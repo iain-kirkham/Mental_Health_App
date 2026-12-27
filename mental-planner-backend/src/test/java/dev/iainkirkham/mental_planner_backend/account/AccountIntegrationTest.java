@@ -46,8 +46,6 @@ class AccountIntegrationTest {
         jdbcTemplate.update("INSERT INTO timer_run (user_id, run_key, source, task_id, entry_date, started_at, seconds, changed_at, "
                 + "counted_minutes, entry_id, revision) VALUES (?, 'run', 'STOPWATCH', ?, '2025-12-01', now(), 300, now(), 5, ?, 1)",
                 userId, taskId, entryId);
-        jdbcTemplate.update("INSERT INTO mood_entry (mood_score, date_time, user_id) VALUES (3, now(), ?)", userId);
-        jdbcTemplate.update("INSERT INTO mood_consent (user_id, given_at) VALUES (?, now())", userId);
         jdbcTemplate.update("INSERT INTO category_colors (user_id, colors) VALUES (?, '{}')", userId);
         jdbcTemplate.update("INSERT INTO user_encryption_keys (user_id, wrapped_dek) VALUES (?, 'key')", userId);
     }
@@ -61,7 +59,7 @@ class AccountIntegrationTest {
         // From the database itself, so that a table added later can't be forgotten.
         List<String> tables = jdbcTemplate.queryForList(
                 "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'user_id'", String.class);
-        assertThat(tables).hasSizeGreaterThanOrEqualTo(7);
+        assertThat(tables).hasSizeGreaterThanOrEqualTo(5);
         addOneOfEverythingFor(USER);
         addOneOfEverythingFor(OTHER);
         assertThat(tables).allSatisfy(table -> assertThat(rows(table, USER)).as(table).isEqualTo(1));

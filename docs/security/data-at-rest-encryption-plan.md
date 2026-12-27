@@ -2,6 +2,8 @@
 
 Status: **implemented** (pending backfill actually being run against production data - see below). Written 2026-09-04 after a design discussion; captured here so the reasoning survives past the conversation and can inform an ADR.
 
+> Moods and `EncryptedStringListConverter` were later removed: see [ADR 0004](../adr/0004-remove-the-mood-tracker.md). This plan still mentions them, as written at the time.
+
 Implemented so far (branch `feature/data-at-rest-encryption`): the envelope-encryption service, per-user key management (`EncryptionService`, `MasterKeyProvider`, `UserEncryptionKey`/repository, `UserDataKeyService`, `UserDataKeyCache`), and the converters wired into `Task.title/description/category`, `Subtask.title`, `MoodEntry.notes/factors`, `PomodoroSession.notes` (V17/V18 migrations). Both open product decisions below resolved themselves: neither `category` nor `factors` is searched/sorted/filtered at the DB level anywhere in the repository layer, so both were encrypted without needing an app-layer rework.
 
 All ten implementation steps are now done:

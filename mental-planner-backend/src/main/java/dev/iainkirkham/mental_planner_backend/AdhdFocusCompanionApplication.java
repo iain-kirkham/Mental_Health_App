@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
  * Main application class for ADHD Focus Companion Backend
- * Provides REST APIs for task planning, focus-session time tracking, and mood logging
+ * Provides REST APIs for task planning and focus-session time tracking
  */
 @SpringBootApplication
 public class AdhdFocusCompanionApplication {

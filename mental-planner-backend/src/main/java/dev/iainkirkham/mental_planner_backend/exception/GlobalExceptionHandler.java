@@ -1,6 +1,5 @@
 package dev.iainkirkham.mental_planner_backend.exception;
 
-import dev.iainkirkham.mental_planner_backend.mood.MoodConsentRequiredException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -86,20 +85,6 @@ public class GlobalExceptionHandler {
         body.put("message", ex.getMessage());
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
-    }
-
-    /**
-     * Handles saving a mood entry without the user's consent to store it.
-     */
-    @ExceptionHandler(MoodConsentRequiredException.class)
-    public ResponseEntity<Map<String, Object>> handleMoodConsentRequired(MoodConsentRequiredException ex) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", HttpStatus.FORBIDDEN.value());
-        body.put("error", "Consent required");
-        body.put("message", ex.getMessage());
-
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
     /**

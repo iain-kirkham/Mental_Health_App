@@ -2,8 +2,6 @@ package dev.iainkirkham.mental_planner_backend.security;
 
 import dev.iainkirkham.mental_planner_backend.config.TestAuthenticationConfig;
 import dev.iainkirkham.mental_planner_backend.config.TestcontainersConfiguration;
-import dev.iainkirkham.mental_planner_backend.mood.MoodEntry;
-import dev.iainkirkham.mental_planner_backend.mood.MoodEntryRepository;
 import dev.iainkirkham.mental_planner_backend.subtasks.Subtask;
 import dev.iainkirkham.mental_planner_backend.subtasks.SubtaskRepository;
 import dev.iainkirkham.mental_planner_backend.tasks.Task;
@@ -48,9 +46,6 @@ class EncryptionBackfillRunnerIntegrationTest {
     private SubtaskRepository subtaskRepository;
 
     @Autowired
-    private MoodEntryRepository moodEntryRepository;
-
-    @Autowired
     private TaskTimeEntryRepository taskTimeEntryRepository;
 
     @Test
@@ -78,25 +73,6 @@ class EncryptionBackfillRunnerIntegrationTest {
 
         Subtask subtask = subtaskRepository.findById(subtaskId).orElseThrow();
         assertThat(subtask.getTitle()).isEqualTo("Find the phone number");
-    }
-
-    @Test
-    void backfill_encryptsLegacyMoodEntryNotesAndJsonFactorsAndTheyRoundTrip() {
-        Long moodEntryId = jdbcTemplate.queryForObject(
-                "INSERT INTO mood_entry (mood_score, date_time, notes, factors, user_id) " +
-                        "VALUES (4, now(), ?, ?, ?) RETURNING id",
-                Long.class,
-                "Slept badly, anxious about the deadline", "[\"sleep\", \"work stress\"]",
-                TestAuthenticationConfig.TEST_USER_ID);
-
-        backfillRunner.run(new DefaultApplicationArguments());
-
-        assertColumnIsEncrypted("mood_entry", "notes", moodEntryId);
-        assertColumnIsEncrypted("mood_entry", "factors", moodEntryId);
-
-        MoodEntry reloaded = moodEntryRepository.findById(moodEntryId).orElseThrow();
-        assertThat(reloaded.getNotes()).isEqualTo("Slept badly, anxious about the deadline");
-        assertThat(reloaded.getFactors()).containsExactly("sleep", "work stress");
     }
 
     @Test

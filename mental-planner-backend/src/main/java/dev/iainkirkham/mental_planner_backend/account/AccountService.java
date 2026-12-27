@@ -14,8 +14,7 @@ public class AccountService {
 
     /** Every table with a user_id. Subtasks go with their Tasks. AccountIntegrationTest checks this. */
     private static final List<String> TABLES = List.of(
-            "timer_run", "task_time_entry", "task", "mood_entry", "mood_consent", "category_colors",
-            "user_encryption_keys");
+            "timer_run", "task_time_entry", "task", "category_colors", "user_encryption_keys");
 
     private final JdbcTemplate jdbcTemplate;
     private final AuthenticationContext authenticationContext;
