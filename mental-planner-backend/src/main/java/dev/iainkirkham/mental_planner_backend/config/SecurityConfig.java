@@ -37,7 +37,8 @@ public class SecurityConfig {
      * Configures the security filter chain with JWT authentication and CORS.
      * - Disables CSRF (not needed for stateless JWT APIs)
      * - Enables CORS with frontend origin
-     * - Requires authentication for all /api/** endpoints
+     * - Requires authentication for all /api/** endpoints. Clerk's webhook is outside it, and checks
+     *   a signature instead (ClerkWebhookController)
      * - Configures JWT validation via Clerk's JWKS endpoint
      * - Sets stateless session management
      */

@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Deletes everything stored for the authenticated user. Their sign-in belongs to Clerk. */
+/** Deletes everything stored for a user. Their sign-in belongs to Clerk. */
 @Service
 public class AccountService {
 
@@ -31,10 +31,15 @@ public class AccountService {
         this.keyCache = keyCache;
     }
 
-    /** Permanently deletes all of the user's data. Doing it again changes nothing. */
+    /** Permanently deletes all of the authenticated user's data. Doing it again changes nothing. */
     @Transactional
     public void deleteData() {
-        String userId = authenticationContext.getCurrentUserId();
+        deleteData(authenticationContext.getCurrentUserId());
+    }
+
+    /** The same for any user, so the caller must have checked that their account is really gone. */
+    @Transactional
+    public void deleteData(String userId) {
         recentlyDeleted.add(userId); // first, so nothing new is saved meanwhile
         TABLES.forEach(table -> jdbcTemplate.update("DELETE FROM " + table + " WHERE user_id = ?", userId));
         keyCache.remove(userId);
