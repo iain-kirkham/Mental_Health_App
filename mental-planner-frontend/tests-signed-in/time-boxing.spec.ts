@@ -33,7 +33,7 @@ test('a Task can be time-boxed, stretched and replanned, and its box stays on th
   await expect.poll(saved).toEqual({ planned: 90, boxed: 90 });
 
   const task = await openTask(page, title);
-  await task.getByRole('button', { name: '90:00' }).click();
+  await task.getByRole('button', { name: '1h 30m planned' }).click();
   await task.getByRole('spinbutton').fill('0');
   await task.getByRole('spinbutton').press('Enter');
   await expect.poll(saved).toEqual({ planned: 0, boxed: 15 });

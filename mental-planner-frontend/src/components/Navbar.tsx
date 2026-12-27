@@ -14,17 +14,16 @@ import { ModeToggle } from '@/components/mode-toggle'
 import { SignInButton, useClerk, useUser } from '@clerk/nextjs'
 import { Timer, User, Home as HomeIcon, CalendarDays, Menu, X } from 'lucide-react'
 import React, { useState } from 'react'
-import PageInset from '@/components/PageInset'
 import { changeQueue } from '@/tasks/changeQueue'
 import { timer } from '@/timer/timer'
 import { useRun } from '@/timer/useRun'
-import { formatTime } from '@/lib/focus-format'
+import { formatMinutesLeft } from '@/lib/focus-format'
 import { forgetUser } from '@/lib/forgetUser'
 import { useQueryClient } from '@tanstack/react-query'
 
 /**
  * Live countdown shown beside its nav link. It is the only part of the navbar
- * subscribed to the timer, so a tick re-renders this span rather than the whole
+ * subscribed to the timer, so an update re-renders this span rather than the whole
  * header (Radix menu, Clerk user area and all). Scoped to focus mode only -
  * a plain task stopwatch running elsewhere shouldn't surface a Focus badge here.
  */
@@ -32,14 +31,13 @@ function FocusCountdown() {
     const run = useRun()
 
     if (!run?.running || run.secondsLeft === null) return null
-    const timeLeft = run.secondsLeft
 
     return (
         <span
-            className="ml-2 rounded-full bg-chart-2/15 text-chart-2 text-xs font-mono font-semibold px-2 py-0.5 tabular-nums"
-            aria-label={`Focus session running, ${formatTime(timeLeft)} remaining`}
+            className="ml-2 rounded-full bg-chart-2/15 text-chart-2 text-xs font-semibold px-2 py-0.5 tabular-nums"
+            aria-label={`Focus session running. ${formatMinutesLeft(run.secondsLeft)}`}
         >
-            {formatTime(timeLeft)}
+            {run.secondsLeft < 60 ? '<1' : Math.round(run.secondsLeft / 60)} min
         </span>
     )
 }
@@ -60,8 +58,8 @@ const routes: { href: string; label: string; icon: React.ReactNode; badge?: Reac
         icon: <CalendarDays className="mr-2 h-4 w-4" />
     },
     {
-        href: '/focus',
-        label: 'Focus',
+        href: '/timer',
+        label: 'Timer',
         icon: <Timer className="mr-2 h-4 w-4" />,
         badge: <FocusCountdown />
     },
@@ -87,10 +85,10 @@ export function Navbar() {
     return (
         <header className="w-full relative bg-background border-b border-border">
             <div className="w-full">
-                <PageInset size="wide">
+                <div className="px-4 md:px-6">
                     <div className="flex items-center h-16">
                         <Link href="/" className="flex items-center gap-3" aria-label="Go to home">
-                            <span className="font-medium text-foreground">ADHD Focus Companion</span>
+                            <span className="font-semibold tracking-tight text-foreground">ADHD Focus Companion</span>
                         </Link>
 
                         {/* Navigation - desktop only (center) */}
@@ -105,9 +103,9 @@ export function Navbar() {
                                                     href={route.href}
                                                     className={cn(
                                                         navigationMenuTriggerStyle(),
-                                                        "flex items-center px-3 py-2 rounded-md transition-colors duration-150",
+                                                        "flex items-center bg-transparent px-3 py-2 rounded-md transition-colors duration-150",
                                                         isActive
-                                                            ? "bg-accent text-accent-foreground"
+                                                            ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary focus:bg-primary/10 focus:text-primary"
                                                             : "text-foreground/80 hover:bg-accent hover:text-accent-foreground"
                                                     )}
                                                     aria-current={isActive ? 'page' : undefined}
@@ -158,7 +156,7 @@ export function Navbar() {
                             </button>
                         </div>
                     </div>
-                </PageInset>
+                </div>
             </div>
 
             {/* Mobile dropdown as absolute child of the header (no portal) */}
@@ -176,7 +174,7 @@ export function Navbar() {
                                         className={cn(
                                             "flex items-center px-3 py-2 rounded-md transition-colors duration-150 w-full",
                                             isActive
-                                                ? "bg-accent text-accent-foreground"
+                                                ? "bg-primary/10 text-primary"
                                                 : "text-foreground/80 hover:bg-accent hover:text-accent-foreground"
                                         )}
                                     >

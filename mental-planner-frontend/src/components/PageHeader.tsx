@@ -18,9 +18,9 @@ export default function PageHeader({ title, children }: Props) {
   return (
     <>
       <DemoNotice />
-      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2 md:px-6">
-        <h1 className="text-sm font-semibold text-foreground">{title}</h1>
-        <div className="flex items-center gap-3">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 md:px-6">
+        <h1 className="text-base font-semibold sm:text-lg tracking-tight text-foreground">{title}</h1>
+        <div className="flex items-center gap-1 sm:gap-3">
           <OfflineIndicator />
           {children}
         </div>

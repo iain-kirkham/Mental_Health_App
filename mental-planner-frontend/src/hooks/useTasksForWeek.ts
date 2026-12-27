@@ -80,10 +80,25 @@ export default function useTasksForWeek(
     [tasks]
   );
 
+  const queueSubtask = (taskId: number, title: string, sortOrder: number) =>
+    changeQueue.add({
+      type: "addSubtask",
+      taskId,
+      tempId: changeQueue.newTempId(),
+      request: { title, completed: false, sortOrder, plannedMinutes: null },
+    });
+
   const addTask = (
     dateKey: string,
     title: string,
-    details?: { description?: string | null; category?: string | null; plannedMinutes?: number | null; priority?: TaskPriority }
+    details?: {
+      description?: string | null;
+      category?: string | null;
+      plannedMinutes?: number | null;
+      priority?: TaskPriority;
+      /** The titles of its Subtasks, in order. */
+      subtasks?: string[];
+    }
   ) => {
     const trimmed = title.trim();
     if (!trimmed) return;
@@ -94,9 +109,10 @@ export default function useTasksForWeek(
           .reduce((max, task) => Math.max(max, task.sortOrder), -1) + 1
       : endOfUnseenDay();
 
+    const taskId = changeQueue.newTempId();
     changeQueue.add({
       type: "addTask",
-      tempId: changeQueue.newTempId(),
+      tempId: taskId,
       request: {
         title: trimmed,
         description: details?.description ?? null,
@@ -111,6 +127,10 @@ export default function useTasksForWeek(
         priority: details?.priority ?? "NORMAL",
       },
     });
+    (details?.subtasks ?? [])
+      .map((subtask) => subtask.trim())
+      .filter(Boolean)
+      .forEach((subtask, index) => queueSubtask(taskId, subtask, index));
   };
 
   const setTaskCompletion = (id: number, completed: boolean) => {
@@ -135,8 +155,7 @@ export default function useTasksForWeek(
     const parent = currentTasks().find((task) => task.id === changeQueue.resolve(taskId));
     if (!trimmed || !parent) return;
 
-    const request = { title: trimmed, completed: false, sortOrder: parent.subtasks.length, plannedMinutes: null };
-    changeQueue.add({ type: "addSubtask", taskId, tempId: changeQueue.newTempId(), request });
+    queueSubtask(taskId, trimmed, parent.subtasks.length);
   };
 
   return {

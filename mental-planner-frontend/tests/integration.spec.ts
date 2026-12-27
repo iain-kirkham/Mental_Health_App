@@ -1,15 +1,22 @@
 import { test, expect } from './fixtures';
 
 test.describe('Navigation and Integration', () => {
+  test('old links to the Focus page still work', async ({ page }) => {
+    await page.goto('/focus');
+    await expect(page).toHaveURL('/timer');
+    await page.goto('/focus/history');
+    await expect(page).toHaveURL('/timer/history');
+  });
+
   test('should navigate between all pages using the UI', async ({ page }) => {
     // Start at home
     await page.goto('/');
     await expect(page).toHaveURL('/');
 
-    // Navigate to Focus
+    // Navigate to Timer
     await page.getByRole('main').getByRole('link', { name: /Focus sessions/ }).click();
-    await expect(page).toHaveURL('/focus');
-    await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
+    await expect(page).toHaveURL('/timer');
+    await expect(page.getByRole('heading', { level: 1, name: 'Timer', exact: true })).toBeVisible();
 
     // Navigate back to home (assuming there's a navigation element)
     await page.goto('/');
@@ -22,9 +29,9 @@ test.describe('Navigation and Integration', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'A calmer way to get through the day.' })).toBeVisible();
 
-    // Direct navigation to Focus
-    await page.goto('/focus');
-    await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
+    // Direct navigation to Timer
+    await page.goto('/timer');
+    await expect(page.getByRole('heading', { level: 1, name: 'Timer', exact: true })).toBeVisible();
   });
 
   test('should maintain responsive design across all pages', async ({ page }) => {
@@ -43,9 +50,9 @@ test.describe('Navigation and Integration', () => {
       await homeHeading.waitFor({ state: 'visible', timeout: 10000 });
       await expect(homeHeading).toBeVisible();
 
-      // Test Focus page
-      await page.goto('/focus');
-      const focusHeading = page.getByRole('heading', { level: 1, name: /focus timer/i });
+      // Test Timer page
+      await page.goto('/timer');
+      const focusHeading = page.getByRole('heading', { level: 1, name: 'Timer', exact: true });
       await focusHeading.waitFor({ state: 'visible', timeout: 10000 });
       await expect(focusHeading).toBeVisible();
     }
@@ -53,7 +60,7 @@ test.describe('Navigation and Integration', () => {
 
   test('should have consistent header/navigation across pages', async ({ page }) => {
     // Check if there's a navbar/header present on all pages
-    const pages = ['/', '/focus'];
+    const pages = ['/', '/timer'];
 
     for (const pagePath of pages) {
       await page.goto(pagePath);
@@ -99,18 +106,18 @@ test.describe('Navigation and Integration', () => {
       throw new Error(`Failed to load home page after retries: ${lastError.message}`);
     }
 
-    // Scope to navigation region to find the Focus link reliably
-    const focusNavLink = page.getByRole('navigation').getByRole('link', { name: /Focus/i }).first();
+    // Scope to navigation region to find the Timer link reliably
+    const timerNavLink = page.getByRole('navigation').getByRole('link', { name: 'Timer' }).first();
     // Wait briefly for nav to appear and then click
-    await expect(focusNavLink).toBeVisible({ timeout: 5000 });
-    await focusNavLink.click();
-    // Verify we reached the Focus page, with a short timeout
+    await expect(timerNavLink).toBeVisible({ timeout: 5000 });
+    await timerNavLink.click();
+    // Verify we reached the Timer page, with a short timeout
     try {
-      await expect(page).toHaveURL('/focus', { timeout: 5000 });
+      await expect(page).toHaveURL('/timer', { timeout: 5000 });
     } catch (e) {
       // Fallback: navigate directly if the link didn't work but the route should be reachable
-      await page.goto('/focus', { waitUntil: 'networkidle' });
-      await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
+      await page.goto('/timer', { waitUntil: 'networkidle' });
+      await expect(page.getByRole('heading', { level: 1, name: 'Timer', exact: true })).toBeVisible();
     }
 
     // Go back
@@ -119,7 +126,7 @@ test.describe('Navigation and Integration', () => {
 
     // Go forward
     await page.goForward();
-    await expect(page).toHaveURL('/focus');
+    await expect(page).toHaveURL('/timer');
   });
 
   test('should load all pages without console errors', async ({ page }) => {
@@ -154,7 +161,7 @@ test.describe('Navigation and Integration', () => {
     });
 
     // Visit all pages with retry logic for rate limiting
-    const pageUrls = ['/', '/focus'];
+    const pageUrls = ['/', '/timer'];
 
     for (const pageUrl of pageUrls) {
       let loaded = false;
@@ -229,8 +236,8 @@ test.describe('Navigation and Integration', () => {
       expect(homeTitle.length).toBeGreaterThan(0);
     }
 
-    // Check Focus page title
-    if (await navigateWithRetry('/focus')) {
+    // Check Timer page title
+    if (await navigateWithRetry('/timer')) {
       const focusTitle = await page.title();
       expect(focusTitle.length).toBeGreaterThan(0);
     }
@@ -243,7 +250,7 @@ test.describe('Navigation and Integration', () => {
   });
 
   test('should be accessible on all pages', async ({ page }) => {
-    const pageUrls = ['/', '/focus'];
+    const pageUrls = ['/', '/timer'];
 
     // Helper to compute a best-effort accessible name for a button
     const getButtonAccessibleName = async (btn: import('@playwright/test').Locator): Promise<string> => {
@@ -302,7 +309,7 @@ test.describe('Navigation and Integration', () => {
   });
 
   test('should maintain state when navigating between pages', async ({ page }) => {
-    await page.goto('/focus');
+    await page.goto('/timer');
     const timeInput = page.locator('input[type="number"]').first();
     if (await timeInput.isVisible()) {
       await timeInput.clear();
@@ -311,9 +318,9 @@ test.describe('Navigation and Integration', () => {
 
     // Navigate away and back
     await page.goto('/');
-    await page.goto('/focus');
+    await page.goto('/timer');
 
     // Verify page loaded correctly
-    await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Timer', exact: true })).toBeVisible();
   });
 });

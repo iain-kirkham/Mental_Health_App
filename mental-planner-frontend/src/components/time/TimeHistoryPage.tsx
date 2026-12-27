@@ -17,15 +17,6 @@ export default function TimeHistoryPage() {
     return (
         <>
             <PageHeader title="Time history">
-                <Link href="/focus">
-                    <Button variant="ghost" size="sm">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to timer
-                    </Button>
-                </Link>
-            </PageHeader>
-
-            <div className="space-y-6 px-3 py-3 md:px-4">
                 <PillToggle
                     label="View"
                     options={[
@@ -35,6 +26,15 @@ export default function TimeHistoryPage() {
                     value={view}
                     onChange={setView}
                 />
+                <Button asChild variant="ghost" size="sm">
+                    <Link href="/timer" aria-label="Back to timer">
+                        <ArrowLeft aria-hidden="true" />
+                        <span className="hidden sm:inline">Back to timer</span>
+                    </Link>
+                </Button>
+            </PageHeader>
+
+            <div className="mx-auto w-full max-w-3xl px-3 py-6 md:px-4 sm:py-8">
                 {view === 'all' ? <TimeHistory /> : inBrowser && <DayView />}
             </div>
         </>

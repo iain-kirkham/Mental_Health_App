@@ -2,7 +2,7 @@ import { createClerkClient } from '@clerk/backend';
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '../tests/fixtures';
 import { API_URL, TEST_USER_EMAIL } from './environment';
-import { addTask, openToday } from './planner';
+import { addTask, openToday, savedTasksToday } from './planner';
 
 test('the backend refuses requests without a valid sign-in', async ({ request }) => {
   expect((await request.get(`${API_URL}/api/tasks`)).status()).toBe(401);
@@ -84,4 +84,24 @@ test.describe('signing out', () => {
     await expect.poll(cachedTasks).not.toContain('Private plans');
     await expect(page.getByText('Private plans', { exact: true })).toHaveCount(0);
   });
+});
+
+test('a Task can be added with its Subtasks', async ({ page }) => {
+  const title = `Pack for the trip ${Date.now()}`;
+  await openToday(page);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: 'Tasks', exact: true }).click();
+  await page.getByRole('button', { name: 'Add task' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Task title').fill(title);
+  for (const subtask of ['Charger', 'Passport']) {
+    await dialog.getByLabel('Add subtask').fill(subtask);
+    await dialog.getByLabel('Add subtask').press('Enter');
+  }
+  const saved = page.waitForResponse((response) => response.url().endsWith('/subtasks') && response.request().postData()!.includes('Passport'));
+  await dialog.getByRole('button', { name: 'Add task' }).click();
+  expect((await saved).status()).toBe(201);
+
+  const task = (await savedTasksToday(page)).find((it) => it.title === title)!;
+  expect(task.subtasks.map((subtask) => subtask.title)).toEqual(['Charger', 'Passport']);
 });

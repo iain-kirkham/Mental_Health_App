@@ -2,9 +2,13 @@
 
 import { useEffect, useRef } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Pause, Play, Square, X } from 'lucide-react'
+import { Pause, Play, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { TimerDisplay } from '@/components/TimerDisplay'
+import PillToggle from '@/components/PillToggle'
+import { Button } from '@/components/ui/button'
+import { ColorWash } from '@/components/focus/ColorWash'
+import { TimeLeft } from '@/components/focus/TimeLeft'
+import { useChannelColor } from '@/hooks/useChannelColor'
 import { useKeyedDraft } from '@/hooks/useKeyedDraft'
 import { timer } from '@/timer/timer'
 import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
@@ -18,6 +22,7 @@ interface FocusModeOverlayProps {
 
 export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverlayProps) {
   const { focus: session, defaultMinutes } = useTaskRun(task)
+  const channelColor = useChannelColor(task?.category)
   const hasSession = session !== null
   const running = session?.running ?? false
   // Keyed by task id since this overlay stays mounted across different tasks (task changes via
@@ -37,8 +42,7 @@ export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverla
 
   if (!task) return null
 
-  const totalTime = session?.lengthSeconds ?? selectedPreset * 60
-  const timeLeft = session?.secondsLeft ?? totalTime
+  const lengths = [...new Set([...FOCUS_PRESETS_MINUTES, defaultMinutes])].sort((a, b) => a - b)
 
   const startPause = () => {
     if (running) timer.pause()
@@ -54,6 +58,14 @@ export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverla
           className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-12 px-6 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
           onEscapeKeyDown={() => onOpenChange(false)}
         >
+          {session && (
+            <ColorWash
+              secondsLeft={session.secondsLeft ?? 0}
+              lengthSeconds={session.lengthSeconds ?? 0}
+              running={running}
+              colorClass={task.category ? channelColor.dot : 'bg-primary'}
+            />
+          )}
           <DialogPrimitive.Title className="sr-only">Focus on {task.title || 'this task'}</DialogPrimitive.Title>
 
           <DialogPrimitive.Close
@@ -63,54 +75,39 @@ export default function FocusModeOverlay({ task, onOpenChange }: FocusModeOverla
             <X className="h-5 w-5" />
           </DialogPrimitive.Close>
 
-          <div className="flex max-w-md flex-col items-center gap-2 text-center">
-            <span className="text-xs font-medium tracking-normal text-lavender">Focus</span>
-            <h2 className="text-2xl font-semibold leading-snug text-foreground">{task.title || 'Untitled task'}</h2>
-            {task.category && <span className="text-sm text-muted-foreground">#{task.category}</span>}
+          <div className="relative flex max-w-xl flex-col items-center gap-2 text-center">
+            {task.category && (
+              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', channelColor.pill)}>#{task.category}</span>
+            )}
+            <h2 className="break-words text-3xl font-semibold leading-tight tracking-tight text-foreground">{task.title || 'Untitled task'}</h2>
           </div>
 
-          <TimerDisplay timeLeft={timeLeft} totalTime={totalTime} isRunning={running} />
+          {session && (
+            <div className="relative text-center">
+              <TimeLeft secondsLeft={session.secondsLeft ?? 0} running={running} />
+            </div>
+          )}
 
-          <div className="flex flex-col items-center gap-5">
+          <div className="relative flex flex-col items-center gap-5">
             {!hasSession && (
-              <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Session length">
-                {FOCUS_PRESETS_MINUTES.map((minutes) => (
-                  <button
-                    key={minutes}
-                    type="button"
-                    onClick={() => setManualPresetMinutes(minutes)}
-                    className={cn(
-                      'rounded-full px-4 py-1.5 font-mono text-sm tabular-nums transition-colors',
-                      selectedPreset === minutes
-                        ? 'bg-lavender text-background'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {minutes}m
-                  </button>
-                ))}
-              </div>
+              <PillToggle
+                label="Session length"
+                roomy
+                options={lengths.map((minutes) => ({ label: `${minutes} min`, value: minutes }))}
+                value={selectedPreset}
+                onChange={setManualPresetMinutes}
+              />
             )}
 
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={startPause}
-                className="flex items-center gap-2 rounded-full bg-lavender px-6 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                {running ? 'Pause' : hasSession ? 'Resume' : 'Start focus session'}
-              </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button type="button" size="lg" onClick={startPause}>
+                {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+                {running ? 'Pause' : hasSession ? 'Resume' : 'Start session'}
+              </Button>
               {hasSession && (
-                <button
-                  type="button"
-                  onClick={() => timer.cancel()}
-                  className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                  aria-label="End focus session"
-                >
-                  <Square className="h-3.5 w-3.5" />
-                  End
-                </button>
+                <Button type="button" variant="ghost" size="lg" onClick={() => timer.cancel()} className="hover:bg-card/70">
+                  Cancel session
+                </Button>
               )}
             </div>
           </div>

@@ -29,13 +29,13 @@ export default function CategoryColorPicker({ category }: CategoryColorPickerPro
         <button
           type="button"
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full hover:ring-2 hover:ring-muted-foreground/30"
-          aria-label={`Category color: ${channelColor.name}`}
+          aria-label={`Category colour: ${channelColor.name}`}
         >
           <span className={cn('h-3 w-3 rounded-full', channelColor.dot)} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
-        <div className="flex items-center gap-1" role="group" aria-label="Category color">
+        <div className="flex items-center gap-1" role="group" aria-label="Category colour">
           {CHANNEL_COLORS.map((entry, index) => {
             const isActiveOverride = channelColor.isOverride && channelColor.index === index
             return (

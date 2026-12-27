@@ -7,4 +7,6 @@ module.exports = {
   // Next allows one dev server per build folder. The signed-in end-to-end tests set this so
   // they can run beside your own `pnpm dev`.
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // The Timer page used to be at /focus.
+  redirects: async () => [{ source: '/focus/:path*', destination: '/timer/:path*', permanent: false }],
 };

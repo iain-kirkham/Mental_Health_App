@@ -1,24 +1,17 @@
 'use client'
 
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Expand, History, ListChecks, Pause, Play, Square, Trash2, X, Zap } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Plus, Trash2, X } from 'lucide-react'
+import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Checkbox, CHECKED_DONE } from '@/components/ui/checkbox'
 import DatePickerButton from './DatePickerButton'
 import PriorityPicker from './PriorityPicker'
 import CategoryColorPicker from './CategoryColorPicker'
-import TaskTimeHistory from '@/components/time/TaskTimeHistory'
-import { cn, formatDuration } from '@/lib/utils'
-import { timer } from '@/timer/timer'
-import { FOCUS_PRESETS_MINUTES, useTaskRun } from '@/timer/useRun'
-import { replan } from '@/lib/time-box'
+import { CategoryField, GrowingTextarea, TaskSheet, TITLE_TEXT } from './TaskSheet'
+import TaskTimePanel from './TaskTimePanel'
+import { cn, formatHoursAndMinutes } from '@/lib/utils'
 import { useTaskActions } from '@/tasks/taskActions'
 import type { SubtaskResponseDTO, TaskResponseDTO } from '@/types'
 
@@ -28,69 +21,6 @@ interface TaskDetailModalProps {
   onOpenChange: (open: boolean) => void
 }
 
-function formatLiveTime(totalSeconds: number) {
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-}
-
-const CHECKED_DONE = 'data-[state=checked]:bg-status-done data-[state=checked]:border-status-done'
-
-function DurationField({
-  label,
-  minutes,
-  onSave,
-  liveDisplay,
-  displayFormatter = (m: number) => formatLiveTime(m * 60),
-}: {
-  label: string
-  minutes: number
-  onSave: (minutes: number) => void
-  liveDisplay?: string | null
-  displayFormatter?: (minutes: number) => string
-}) {
-  const [editing, setEditing] = useState(false)
-  const [value, setValue] = useState(String(minutes))
-
-  const commit = () => {
-    setEditing(false)
-    const parsed = Math.max(0, Number(value) || 0)
-    if (parsed !== minutes) onSave(parsed)
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-0.5">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
-      {liveDisplay != null ? (
-        <span className="rounded-sm px-1 font-mono text-sm font-semibold tabular-nums text-status-active">{liveDisplay}</span>
-      ) : editing ? (
-        <Input
-          type="number"
-          min={0}
-          autoFocus
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commit()
-          }}
-          className="h-6 w-16 rounded-sm border-none bg-muted/50 px-1.5 text-right font-mono text-sm shadow-none focus-visible:ring-1"
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            setValue(String(minutes))
-            setEditing(true)
-          }}
-          className="rounded-sm px-1 font-mono text-sm font-medium tabular-nums text-foreground hover:bg-muted/50"
-        >
-          {displayFormatter(minutes)}
-        </button>
-      )}
-    </div>
-  )
-}
 
 function SubtaskRow({
   subtask,
@@ -126,12 +56,13 @@ function SubtaskRow({
       />
       <input
         defaultValue={subtask.title}
+        aria-label={`Subtask: ${subtask.title}`}
         onBlur={(event) => {
           const trimmed = event.target.value.trim()
           if (trimmed && trimmed !== subtask.title) onUpdate({ title: trimmed })
         }}
         className={cn(
-          'flex-1 border-none bg-transparent p-0 text-sm outline-none transition-colors duration-300 ease-in-out focus-visible:ring-0',
+          'min-w-0 flex-1 border-none bg-transparent p-0 text-sm outline-none transition-colors duration-300 ease-in-out focus-visible:ring-0',
           subtask.completed ? 'text-muted-foreground line-through' : 'text-foreground'
         )}
       />
@@ -146,22 +77,22 @@ function SubtaskRow({
           onKeyDown={(event) => {
             if (event.key === 'Enter') commitMinutes()
           }}
-          className="h-6 w-14 rounded-sm border-none bg-muted/50 px-1.5 text-right font-mono text-xs shadow-none focus-visible:ring-1"
+          className="h-6 w-14 rounded-sm border-none bg-muted/50 px-1.5 text-right text-xs shadow-none focus-visible:ring-1"
         />
       ) : (
         <button
           type="button"
           onClick={() => setEditingMinutes(true)}
-          className="shrink-0 rounded-sm px-1 font-mono text-xs tabular-nums text-muted-foreground opacity-0 hover:bg-muted/50 group-hover:opacity-100"
+          className="shrink-0 rounded-sm px-1 text-xs text-muted-foreground hover:bg-muted/50 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
         >
-          {subtask.plannedMinutes != null ? formatDuration(subtask.plannedMinutes) : '+ time'}
+          {subtask.plannedMinutes != null ? formatHoursAndMinutes(subtask.plannedMinutes) : 'Add time'}
         </button>
       )}
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100"
+        className="h-6 w-6 shrink-0 pointer-coarse:h-9 pointer-coarse:w-9 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
         onClick={onDelete}
         aria-label="Delete subtask"
       >
@@ -172,52 +103,21 @@ function SubtaskRow({
 }
 
 function TaskDetailForm({ task, onClose }: { task: TaskResponseDTO; onClose: () => void }) {
-  const {
-    updateTask,
-    correctActualMinutes,
-    moveTask,
-    removeTask,
-    setTaskCompletion,
-    addSubtask,
-    updateSubtask,
-    removeSubtask,
-    openFocus,
-  } = useTaskActions()
-  const { focus: focusSession, stopwatch, liveActualSeconds, defaultMinutes } = useTaskRun(task)
-  const isTimerRunning = stopwatch?.running ?? false
-
-  const toggleStopwatch = () => {
-    if (isTimerRunning) timer.pause()
-    else if (stopwatch) timer.resume()
-    else timer.startStopwatch(task.id)
-  }
-
-  // TaskDetailForm remounts per task (key={task.id} below), so this only needs to read the
-  // card's planned time once, at mount - no keyed-state trick needed like the overlays above.
-  const [selectedPreset, setSelectedPreset] = useState(defaultMinutes)
-
+  const { updateTask, moveTask, removeTask, setTaskCompletion, addSubtask, updateSubtask, removeSubtask } = useTaskActions()
   const [title, setTitle] = useState(task.title)
   const [description, setDescription] = useState(task.description ?? '')
   const [category, setCategory] = useState(task.category ?? '')
-  const [editingCategory, setEditingCategory] = useState(false)
-  const [showSubtasks, setShowSubtasks] = useState(task.subtasks.length > 0)
-  const [showHistory, setShowHistory] = useState(false)
   const [subtaskTitle, setSubtaskTitle] = useState('')
-  const notesRef = useRef<HTMLTextAreaElement | null>(null)
-
-  const resizeNotes = (el: HTMLTextAreaElement | null) => {
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
-  }
 
   const handleTitleBlur = () => {
     const trimmed = title.trim()
     if (trimmed && trimmed !== task.title) updateTask(task.id, { title: trimmed })
   }
 
-  const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') event.currentTarget.blur()
+  const handleTitleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    event.currentTarget.blur()
   }
 
   const handleDescriptionBlur = () => {
@@ -226,262 +126,95 @@ function TaskDetailForm({ task, onClose }: { task: TaskResponseDTO; onClose: () 
   }
 
   const commitCategory = () => {
-    setEditingCategory(false)
     const next = category.trim() || null
     if (next !== task.category) updateTask(task.id, { category: next })
   }
 
-  const handleAddSubtask = (event: FormEvent) => {
-    event.preventDefault()
-    if (!subtaskTitle.trim()) return
-    addSubtask(task.id, subtaskTitle)
+  const saveNewSubtask = () => {
+    if (subtaskTitle.trim()) addSubtask(task.id, subtaskTitle)
     setSubtaskTitle('')
   }
 
+  const handleAddSubtask = (event: FormEvent) => {
+    event.preventDefault()
+    saveNewSubtask()
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <DialogTitle className="sr-only">{task.title}</DialogTitle>
-      {/* Metadata bar */}
-      <div className="flex items-center justify-between gap-3 pr-6">
-        <div className="flex items-center gap-2">
-          {editingCategory ? (
-            <Input
-              autoFocus
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-              onBlur={commitCategory}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') commitCategory()
-              }}
-              placeholder="category"
-              className="h-7 w-40 border-none bg-muted/50 px-2 text-xs shadow-none focus-visible:ring-1"
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setEditingCategory(true)}
-              className="rounded px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-            >
-              {task.category || 'Add category'}
-            </button>
-          )}
 
-          {task.category && <CategoryColorPicker category={task.category} />}
-        </div>
-
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:text-lavender"
-            onClick={() => openFocus(task)}
-          >
-            <Expand className="h-3.5 w-3.5" />
-            Focus
-          </Button>
-
-          <PriorityPicker value={task.priority} onChange={(priority) => updateTask(task.id, { priority })} />
-
-          <DatePickerButton value={task.scheduledDate} onChange={(dateKey) => moveTask(task.id, dateKey)} />
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={cn('h-7 gap-1.5 px-2 text-xs font-medium', showSubtasks ? 'text-foreground' : 'text-muted-foreground')}
-            onClick={() => setShowSubtasks((v) => !v)}
-          >
-            <ListChecks className="h-3.5 w-3.5" />
-            Subtasks
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center gap-1 pr-8">
+        <CategoryField value={category} onChange={setCategory} onCommit={commitCategory} />
+        {task.category && <CategoryColorPicker category={task.category} />}
+        <DatePickerButton value={task.scheduledDate} onChange={(dateKey) => moveTask(task.id, dateKey)} />
+        <PriorityPicker value={task.priority} onChange={(priority) => updateTask(task.id, { priority })} />
       </div>
 
-      {/* Frameless header */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-3">
-          <Checkbox
-            checked={task.completed}
-            onCheckedChange={(checked) => setTaskCompletion(task.id, checked === true)}
-            className={cn('h-6 w-6 rounded-full', CHECKED_DONE)}
+      <div className="flex items-start gap-3">
+        <Checkbox
+          checked={task.completed}
+          onCheckedChange={(checked) => setTaskCompletion(task.id, checked === true)}
+          aria-label="Done"
+          className={cn('mt-0.5 h-6 w-6 rounded-full sm:mt-1.5', CHECKED_DONE)}
+        />
+        <GrowingTextarea
+          value={title}
+          onChange={(event) => setTitle(event.target.value.replace(/\n/g, ' '))}
+          onBlur={handleTitleBlur}
+          onKeyDown={handleTitleKeyDown}
+          className={cn(TITLE_TEXT, task.completed && 'text-muted-foreground line-through')}
+          aria-label="Task title"
+        />
+      </div>
+
+      <TaskTimePanel task={task} />
+
+      <div className="space-y-2.5">
+        {task.subtasks.map((subtask) => (
+          <SubtaskRow
+            key={subtask.id}
+            subtask={subtask}
+            onToggle={(completed) => updateSubtask(task.id, subtask.id, { completed })}
+            onDelete={() => removeSubtask(task.id, subtask.id)}
+            onUpdate={(changes) => updateSubtask(task.id, subtask.id, changes)}
           />
+        ))}
+        <form onSubmit={handleAddSubtask} className="flex items-center gap-2.5">
+          <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            onBlur={handleTitleBlur}
-            onKeyDown={handleTitleKeyDown}
-            className={cn(
-              'flex-1 border-none bg-transparent p-0 text-2xl font-semibold text-foreground outline-none transition-colors duration-300 ease-in-out focus-visible:ring-0',
-              task.completed && 'text-muted-foreground line-through'
-            )}
-            aria-label="Task title"
+            value={subtaskTitle}
+            onChange={(event) => setSubtaskTitle(event.target.value)}
+            onBlur={saveNewSubtask}
+            placeholder="Add subtask"
+            aria-label="Add subtask"
+            className="min-w-0 flex-1 border-none bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={cn('h-8 w-8 rounded-full', isTimerRunning && 'text-status-active')}
-            onClick={toggleStopwatch}
-            disabled={focusSession !== null}
-            aria-label={focusSession ? 'Focus session in progress' : isTimerRunning ? 'Pause timer' : 'Start timer'}
-          >
-            {isTimerRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          </Button>
-          {stopwatch && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-full"
-              onClick={() => timer.stop()}
-              aria-label="Stop timer"
-            >
-              <Square className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {focusSession ? (
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono text-sm font-semibold tabular-nums text-status-active">
-                {formatLiveTime(focusSession.secondsLeft ?? 0)}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 rounded-full"
-                onClick={() => (focusSession.running ? timer.pause() : timer.resume())}
-                aria-label={focusSession.running ? 'Pause focus session' : 'Resume focus session'}
-              >
-                {focusSession.running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 rounded-full"
-                onClick={() => timer.cancel()}
-                aria-label="Cancel focus session"
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1">
-              {FOCUS_PRESETS_MINUTES.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setSelectedPreset(preset)}
-                  className={cn(
-                    'rounded-full px-2 py-0.5 font-mono text-xs tabular-nums',
-                    selectedPreset === preset ? 'bg-status-active/20 text-status-active' : 'text-muted-foreground hover:bg-muted/50'
-                  )}
-                >
-                  {preset}
-                </button>
-              ))}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 rounded-full"
-                onClick={() => timer.startFocus(task.id, selectedPreset)}
-                aria-label="Start focus session"
-              >
-                <Zap className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
-          <DurationField
-            label="Actual"
-            minutes={task.actualMinutes}
-            onSave={(minutes) => correctActualMinutes(task.id, minutes)}
-            liveDisplay={liveActualSeconds !== null ? formatLiveTime(liveActualSeconds) : null}
-          />
-          <DurationField
-            label="Planned"
-            minutes={task.plannedMinutes ?? 0}
-            onSave={(minutes) => updateTask(task.id, replan(task, minutes))}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={cn('h-8 w-8 rounded-full', showHistory && 'text-foreground')}
-            onClick={() => setShowHistory((v) => !v)}
-            aria-label={showHistory ? 'Hide time history' : 'View time history'}
-          >
-            <History className="h-4 w-4" />
-          </Button>
-        </div>
+        </form>
       </div>
 
-      {/* Time history */}
-      {showHistory && <TaskTimeHistory taskId={task.id} />}
-
-      {/* Inline subtasks */}
-      {showSubtasks && (
-        <div className="ml-9 space-y-2">
-          {task.subtasks.map((subtask) => (
-            <SubtaskRow
-              key={subtask.id}
-              subtask={subtask}
-              onToggle={(completed) => updateSubtask(task.id, subtask.id, { completed })}
-              onDelete={() => removeSubtask(task.id, subtask.id)}
-              onUpdate={(changes) => updateSubtask(task.id, subtask.id, changes)}
-            />
-          ))}
-          <form onSubmit={handleAddSubtask}>
-            <input
-              value={subtaskTitle}
-              onChange={(event) => setSubtaskTitle(event.target.value)}
-              onBlur={() => {
-                if (subtaskTitle.trim()) addSubtask(task.id, subtaskTitle)
-                setSubtaskTitle('')
-              }}
-              placeholder="+ Add subtask"
-              className="w-full border-none bg-transparent p-0 text-sm text-muted-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-0"
-            />
-          </form>
-        </div>
-      )}
-
-      {/* Notes */}
-      <Textarea
-        ref={(el) => {
-          notesRef.current = el
-          resizeNotes(el)
-        }}
+      <GrowingTextarea
         value={description}
-        onChange={(event) => {
-          setDescription(event.target.value)
-          resizeNotes(event.target)
-        }}
+        onChange={(event) => setDescription(event.target.value)}
         onBlur={handleDescriptionBlur}
-        placeholder="Write notes..."
-        className="min-h-[140px] resize-none overflow-hidden border-none bg-transparent p-0 text-sm leading-relaxed text-foreground shadow-none focus-visible:ring-0"
+        placeholder="Write notes"
+        aria-label="Notes"
+        className="min-h-20 text-sm leading-relaxed"
       />
 
-      {/* Actions */}
-      <div className="flex items-center justify-end gap-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="gap-1.5 text-xs text-muted-foreground hover:text-destructive"
-          onClick={() => {
-            removeTask(task.id)
-            onClose()
-          }}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          Delete
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="-ml-3 text-muted-foreground hover:text-destructive"
+        onClick={() => {
+          removeTask(task.id)
+          onClose()
+        }}
+      >
+        <Trash2 aria-hidden="true" />
+        Delete
+      </Button>
     </div>
   )
 }
@@ -489,9 +222,9 @@ function TaskDetailForm({ task, onClose }: { task: TaskResponseDTO; onClose: () 
 export default function TaskDetailModal({ task, open, onOpenChange }: TaskDetailModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-6 sm:p-8">
+      <TaskSheet category={task?.category ?? null}>
         {task && <TaskDetailForm key={task.id} task={task} onClose={() => onOpenChange(false)} />}
-      </DialogContent>
+      </TaskSheet>
     </Dialog>
   )
 }

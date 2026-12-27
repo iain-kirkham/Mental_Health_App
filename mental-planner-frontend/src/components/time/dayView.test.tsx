@@ -15,6 +15,8 @@ vi.mock("@/lib/tasks-api", async (original) => ({
   getTimeEntriesInRange: vi.fn(),
   deleteTimeEntry: vi.fn(),
 }));
+// Loading these also needs an account.
+vi.mock("@/hooks/useCategoryColors", () => ({ useCategoryColors: () => ({}) }));
 
 const server = vi.mocked(api);
 let tasks: TaskResponseDTO[];
@@ -66,7 +68,7 @@ it("says plainly how each Task's time compares to its plan", async () => {
     expect.stringContaining("30m, not planned for this day"),
     expect.stringMatching(/^No Task15m/),
   ]);
-  expect(screen.getByText("Tracked").nextSibling?.textContent).toBe("3h 20m");
+  expect(screen.getByText("3h 20m tracked. 3h 45m was planned.")).toBeDefined();
 });
 
 it("shows a Task's entries when opened, and updates when one is deleted", async () => {

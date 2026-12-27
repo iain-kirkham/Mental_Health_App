@@ -58,43 +58,31 @@ export default function DayColumn({
   const overloaded = workloadMinutes > WORKLOAD_WARN_MINUTES
 
   return (
-    <div className="flex h-full min-w-0 flex-col border-r border-black/5 last:border-r-0 dark:border-white/5">
-      <div className="flex items-center justify-between gap-2 px-3 pt-3">
-        <div className="flex items-center gap-1.5">
-          {today && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />}
-          <h2 className="text-xs font-medium text-foreground/80">{format(date, 'EEE')}</h2>
-          <span className="text-xs font-normal text-muted-foreground">{format(date, 'MMM d')}</span>
-        </div>
+    <section
+      ref={setNodeRef}
+      aria-label={format(date, 'EEEE d MMMM')}
+      aria-current={today ? 'date' : undefined}
+      className={cn(
+        'flex h-full min-w-0 flex-col rounded-lg px-1 py-3 transition-colors',
+        today && 'bg-card px-3 shadow-md',
+        isOver && 'bg-primary/10'
+      )}
+    >
+      <div className={cn('flex flex-wrap items-baseline justify-between gap-x-2 px-1', today ? 'pb-3' : 'pb-2')}>
+        <h2 className={cn('text-foreground', today ? 'text-2xl font-semibold tracking-tight' : 'text-sm font-medium')}>
+          {format(date, today ? 'EEEE d' : 'EEE d')}
+        </h2>
         {workloadMinutes > 0 && (
           <span
-            className={cn(
-              'shrink-0 rounded-sm px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums',
-              overloaded ? 'bg-destructive/15 text-destructive' : 'text-muted-foreground/70'
-            )}
+            title={overloaded ? 'More than 8 hours planned' : 'Planned'}
+            className={cn('text-xs text-muted-foreground', overloaded && 'rounded-full bg-chart-4/20 px-2 py-0.5 text-foreground')}
           >
             {formatHoursAndMinutes(workloadMinutes)}
           </span>
         )}
       </div>
 
-      <div className="px-3 pb-2 pt-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 w-full justify-start px-2 text-xs text-muted-foreground hover:text-foreground"
-          onClick={() => onRequestAddTask(dateKey)}
-          disabled={isLoading}
-        >
-          <Plus className="mr-1 h-3.5 w-3.5" />
-          Add task
-        </Button>
-      </div>
-
-      <div
-        ref={setNodeRef}
-        className={cn('flex-1 space-y-2 overflow-y-auto px-3 pb-3', isOver ? 'bg-accent/20' : '')}
-      >
+      <div className="min-h-0 space-y-2 overflow-y-auto pb-1">
         {isLoading ? (
           <div className="space-y-2" aria-hidden>
             <div className="h-14 animate-pulse rounded-md bg-muted/60" />
@@ -103,15 +91,23 @@ export default function DayColumn({
         ) : (
           <SortableContext items={tasks.map((task) => String(task.id))} strategy={verticalListSortingStrategy}>
             {tasks.map((task) => (
-              <SortableTaskCard
-                key={task.id}
-                task={task}
-                dateKey={dateKey}
-              />
+              <SortableTaskCard key={task.id} task={task} dateKey={dateKey} />
             ))}
           </SortableContext>
         )}
       </div>
-    </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="mt-1 h-8 shrink-0 justify-start gap-1.5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+        onClick={() => onRequestAddTask(dateKey)}
+        disabled={isLoading}
+      >
+        <Plus aria-hidden="true" />
+        Add task
+      </Button>
+    </section>
   )
 }

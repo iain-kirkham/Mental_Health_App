@@ -51,7 +51,7 @@ it("lists all tracked time by day, including time without a Task", async () => {
     expect.stringMatching(/Write report.*25 minute focus session.*Quiet room/),
     expect.stringMatching(/No Task.*7 minute stopwatch run/),
   ]);
-  expect(today.getByText("0:32")).toBeDefined();
+  expect(today.getByText("32m")).toBeDefined();
   expect(within(screen.getByRole("region", { name: "Wed 23 Dec 2026" })).getByText("40 minutes added by hand")).toBeDefined();
 });
 

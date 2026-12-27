@@ -1,11 +1,9 @@
 'use client'
 
-import { format } from 'date-fns'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import SourceIcon from '@/components/time/SourceIcon'
 import { getEnergyRatingOption, getScoreEmoji } from '@/lib/focus-format'
-import { cn } from '@/lib/utils'
+import { cn, formatClock } from '@/lib/utils'
 import { useDeleteTimeEntry } from '@/timeEntries/useTimeEntries'
 import type { TaskTimeEntryResponseDTO } from '@/types'
 
@@ -20,42 +18,42 @@ export default function EntryRow({ entry, showTask = true }: { entry: TaskTimeEn
   const { deleteEntry, deletingId } = useDeleteTimeEntry()
   const energy = getEnergyRatingOption(entry.energyRating)
 
+  const deleting = deletingId === entry.id
+
   return (
-    <li className="space-y-2 rounded-md border border-border p-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <SourceIcon source={entry.source} className="mt-0.5 h-4 w-4" />
-          <div className="min-w-0">
-            {showTask && (
-              <p className={cn('truncate text-sm font-medium', entry.taskId === null ? 'text-muted-foreground' : 'text-foreground')}>
-                {entry.taskId === null ? 'No Task' : entry.taskTitle || 'Untitled task'}
-              </p>
+    <li className="flex items-start gap-3">
+      <SourceIcon source={entry.source} className="mt-0.5 h-4 w-4" />
+      <div className="min-w-0 flex-1 space-y-1">
+        {showTask && (
+          <p className={cn('break-words text-sm font-medium', entry.taskId === null ? 'text-muted-foreground' : 'text-foreground')}>
+            {entry.taskId === null ? 'No Task' : entry.taskTitle || 'Untitled task'}
+          </p>
+        )}
+        <p className={cn('text-sm', showTask ? 'text-muted-foreground' : 'text-foreground')}>
+          {describe(entry)}
+          {entry.startedAt && `, from ${formatClock(new Date(entry.startedAt))}`}
+        </p>
+        {(entry.score != null || energy) && (
+          <p className="flex items-center gap-2 text-sm text-foreground">
+            {entry.score != null && (
+              <span className="text-lg leading-none" role="img" aria-label={`Score ${entry.score} out of 5`}>
+                {getScoreEmoji(entry.score)}
+              </span>
             )}
-            <p className="text-xs text-muted-foreground">
-              {describe(entry)}
-              {entry.startedAt && `, from ${format(new Date(entry.startedAt), 'HH:mm')}`}
-            </p>
-            {(entry.score != null || energy) && (
-              <div className="mt-1.5 flex items-center gap-2">
-                {entry.score != null && (
-                  <span className="text-xl" role="img" aria-label={`Score ${entry.score} out of 5`}>
-                    {getScoreEmoji(entry.score)}
-                  </span>
-                )}
-                {energy && (
-                  <Badge variant="outline" className={energy.badgeClass}>
-                    {energy.icon} {energy.label}
-                  </Badge>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => deleteEntry(entry.id)} disabled={deletingId !== null}>
-          {deletingId !== null ? 'Deleting...' : 'Delete'}
-        </Button>
+            {energy?.label}
+          </p>
+        )}
+        {entry.notes && <p className="max-w-prose whitespace-pre-wrap text-sm leading-relaxed text-foreground">{entry.notes}</p>}
       </div>
-      {entry.notes && <p className="whitespace-pre-wrap text-sm text-foreground">{entry.notes}</p>}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-my-1.5 -mr-3 shrink-0 text-muted-foreground hover:text-destructive"
+        onClick={() => deleteEntry(entry.id)}
+        disabled={deletingId !== null}
+      >
+        {deleting ? 'Deleting…' : 'Delete'}
+      </Button>
     </li>
   )
 }

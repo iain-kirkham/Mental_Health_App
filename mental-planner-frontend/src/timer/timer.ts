@@ -52,6 +52,8 @@ export type Run = {
 
 export type CompletedFocusSession = {
   runKey: string;
+  taskId: number | null;
+  minutes: number;
   /** The id of the TaskTimeEntry it left, saving that first if need be; null if it still can't be
    * saved. The timer keeps retrying, so never log the session elsewhere. */
   savedEntryId: () => Promise<number | null>;
@@ -240,7 +242,7 @@ function finish(run: Run, seconds: number, endedAt: string, automatic = false) {
 }
 
 /** Asks for a reflection on a Focus session that reached its full length. */
-async function announceCompletion({ key, lengthMinutes }: Run) {
+async function announceCompletion({ key, taskId, lengthMinutes }: Run) {
   // It may have been paused or ended on another device. Don't wait long to find out, though.
   await Promise.race([sync(), new Promise((resolve) => setTimeout(resolve, MAX_WAIT_TO_ANNOUNCE))]);
   const reply = hasPendingSave(key) ? null : lastReply(key);
@@ -248,6 +250,8 @@ async function announceCompletion({ key, lengthMinutes }: Run) {
 
   const session: CompletedFocusSession = {
     runKey: key,
+    taskId,
+    minutes: lengthMinutes ?? 0,
     savedEntryId: async () => {
       await sync();
       return lastReply(key)?.entryId ?? null;

@@ -166,6 +166,13 @@ function createTaskCache(queryClient: QueryClient) {
         .reduce((tasks, change) => applyChange(tasks, change, resolve), confirmed)
         .filter((task) => firstDay <= task.scheduledDate && task.scheduledDate <= lastDay),
 
+    /** A Task from whichever list has it, or null if it isn't loaded. */
+    find: (id: number): TaskResponseDTO | null =>
+      queryClient
+        .getQueriesData<TaskResponseDTO[]>({ queryKey: [TASKS] })
+        .flatMap(([, tasks]) => tasks ?? [])
+        .find((task) => task.id === resolve(id)) ?? null,
+
     /** Shows a total the timer has just saved, without waiting for Tasks to reload. */
     recordActualMinutes: (id: number, actualMinutes: number) =>
       updateLists((tasks) => tasks.map((task) => (task.id === id ? { ...task, actualMinutes } : task))),

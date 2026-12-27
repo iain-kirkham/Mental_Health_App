@@ -22,13 +22,15 @@ import type { TaskResponseDTO } from '@/types'
 function DragGhost({ task }: { task: TaskResponseDTO }) {
   const channelColor = useChannelColor(task.category)
   return (
-    <div
-      className={cn(
-        'max-w-52 rounded-md border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg',
-        task.category ? cn(channelColor.cardBorder, channelColor.cardFill) : 'border-border'
-      )}
-    >
-      {task.title || 'Untitled task'}
+    <div className="max-w-52 rounded-md bg-card shadow-lg">
+      <div
+        className={cn(
+          'rounded-md border px-2.5 py-1.5 text-sm font-medium text-foreground',
+          task.category ? cn(channelColor.cardBorder, channelColor.cardFill) : 'border-border'
+        )}
+      >
+        {task.title || 'Untitled task'}
+      </div>
     </div>
   )
 }

@@ -1,10 +1,11 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
-import { format, isToday } from 'date-fns'
+import { isToday } from 'date-fns'
 import { X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, formatClock, formatHour } from '@/lib/utils'
 import { useChannelColor } from '@/hooks/useChannelColor'
 import { GRID_HOURS, GRID_START_HOUR, HOUR_HEIGHT, layoutOf, NOT_BOXED, offsetOf } from '@/lib/time-box'
 import { makeGridId, makeResizeId } from '@/lib/timeline-drag-ids'
@@ -12,11 +13,6 @@ import { useTaskActions } from '@/tasks/taskActions'
 import type { TaskResponseDTO } from '@/types'
 
 export const TIMELINE_DROPPABLE_ID = 'timeline-grid'
-
-function formatHourLabel(hour: number) {
-  const h = ((hour + 11) % 12) + 1
-  return `${h} ${hour < 12 ? 'AM' : 'PM'}`
-}
 
 interface TimelineGridProps {
   date: Date
@@ -57,7 +53,7 @@ function TimelineBlock({ task, top, height }: TimelineBlockProps) {
 
   return (
     <div
-      className="group absolute left-0 right-0"
+      className="group absolute left-0 right-0 rounded-md bg-card"
       style={{
         top,
         height: liveHeight,
@@ -69,20 +65,21 @@ function TimelineBlock({ task, top, height }: TimelineBlockProps) {
         {...moveAttributes}
         {...moveListeners}
         className={cn(
-          'h-full w-full touch-none cursor-grab overflow-hidden rounded-md border bg-card px-2 py-1 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing',
+          liveHeight < 44 ? 'py-0.5' : 'py-1.5',
+          'h-full w-full touch-none cursor-grab overflow-hidden rounded-md border bg-card px-2.5 text-left transition-shadow hover:shadow-md active:cursor-grabbing',
           task.category ? cn(channelColor.cardBorder, channelColor.cardFill) : 'border-border',
           task.completed && 'opacity-50',
           moveIsDragging && 'z-20 opacity-60 shadow-lg'
         )}
       >
-        <button type="button" onClick={() => openDetail(task)} className="block w-full text-left">
+        <button type="button" onClick={() => openDetail(task)} className={cn('w-full text-left', liveHeight < 44 ? 'flex items-baseline gap-2 pr-5' : 'block')}>
           <span
-            className={cn('block truncate text-xs font-medium leading-tight text-foreground', task.completed && 'line-through')}
+            className={cn('block truncate text-sm font-medium leading-tight text-foreground', task.completed && 'line-through')}
           >
             {task.title || 'Untitled task'}
           </span>
-          <span className="block truncate text-[10px] text-muted-foreground">
-            {format(start, 'h:mm a')} – {format(end, 'h:mm a')}
+          <span className="block shrink-0 truncate text-xs text-muted-foreground">
+            {formatClock(start)} – {formatClock(end)}
           </span>
         </button>
         <button
@@ -92,7 +89,7 @@ function TimelineBlock({ task, top, height }: TimelineBlockProps) {
             event.stopPropagation()
             updateTask(task.id, NOT_BOXED)
           }}
-          className="absolute right-1 top-1 rounded-sm p-0.5 text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground group-hover:opacity-100"
+          className="absolute right-1 top-1 rounded-sm p-0.5 text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
           aria-label="Remove from schedule"
         >
           <X className="h-3 w-3" />
@@ -119,28 +116,38 @@ export default function TimelineGrid({ date, tasks }: TimelineGridProps) {
 
   const nowOffset = isToday(date) ? offsetOf(new Date()) : null
 
+  // Opens at the time it is now, if that would be out of sight.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const nowOnOpen = useRef(nowOffset)
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    const now = nowOnOpen.current
+    if (scroller && now !== null && now > scroller.clientHeight - HOUR_HEIGHT) scroller.scrollTop = now - scroller.clientHeight / 2
+  }, [])
+
   return (
-    <div className="h-full min-w-0 flex-1 overflow-y-auto rounded-md border border-border bg-card/40">
+    <div ref={scrollerRef} className="h-full min-w-0 flex-1 overflow-y-auto rounded-lg bg-card py-4 shadow-md">
       <div
         ref={setNodeRef}
-        className={cn('relative ml-14 mr-3 transition-colors', isOver && 'bg-primary/5')}
+        className={cn('relative ml-16 mr-4 transition-colors', isOver && 'bg-primary/5')}
         style={{ height: gridHeight }}
       >
         {Array.from({ length: GRID_HOURS + 1 }, (_, i) => GRID_START_HOUR + i).map((hour, i) => (
           <div key={hour} className="absolute inset-x-0 border-t border-border/50" style={{ top: i * HOUR_HEIGHT }}>
-            <span className="absolute -left-14 -top-2.5 w-12 pr-2 text-right font-mono text-[10px] text-muted-foreground">
-              {formatHourLabel(hour)}
+            <span className="absolute -left-16 -top-2 w-14 text-right text-xs leading-4 tabular-nums text-muted-foreground">
+              {formatHour(hour)}
             </span>
           </div>
         ))}
 
         {nowOffset !== null && (
           <div
-            className="absolute inset-x-0 z-10 flex items-center gap-1"
+            className="pointer-events-none absolute -left-1 right-0 z-10 flex -translate-y-1/2 items-center"
+            aria-hidden="true"
             style={{ top: nowOffset }}
           >
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" />
-            <span className="h-px flex-1 bg-destructive/70" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+            <span className="h-0.5 flex-1 bg-primary" />
           </div>
         )}
 

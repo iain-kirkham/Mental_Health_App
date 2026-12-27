@@ -19,21 +19,63 @@ test.describe('Home Page', () => {
     await expect(main.getByRole('link', { name: /Planner/ })).toHaveAttribute('href', '/planner');
     await expect(main.getByText('Lay tasks across the week')).toBeVisible();
 
-    await expect(main.getByRole('link', { name: /Focus sessions/ })).toHaveAttribute('href', '/focus');
+    await expect(main.getByRole('link', { name: /Focus sessions/ })).toHaveAttribute('href', '/timer');
     await expect(main.getByText('Run a focus timer against a task')).toBeVisible();
   });
 
   test('should navigate to the focus timer when clicking Focus sessions', async ({ page }) => {
     const link = page.getByRole('main').getByRole('link', { name: /Focus sessions/ });
 
-    await Promise.all([page.waitForURL('**/focus'), link.click()]);
+    await Promise.all([page.waitForURL('**/timer'), link.click()]);
 
-    await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Timer', exact: true })).toBeVisible();
   });
 
   test('should offer the demo to a signed-out visitor', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Try the demo' })).toBeEnabled();
     await expect(page.getByText('No sign-up needed.')).toBeVisible();
+  });
+
+  test('should let a visitor drag a sample task to another day', async ({ page }) => {
+    const today = page.getByRole('region', { name: 'Today', exact: true });
+    const tomorrow = page.getByRole('region', { name: 'Tomorrow', exact: true });
+    await expect(today.getByText('2h 35m')).toBeVisible();
+
+    await today.getByText('Food shop').hover();
+    await page.mouse.down();
+    const target = (await tomorrow.getByText('Long walk').boundingBox())!;
+    await page.mouse.move(target.x + 20, target.y + 10, { steps: 15 });
+    await expect(tomorrow.getByText('Food shop')).toBeVisible(); // it makes room before the drop
+    await page.mouse.up();
+
+    await expect(tomorrow.getByText('Food shop')).toBeVisible();
+    await expect(today.getByText('Food shop')).toHaveCount(0);
+    await expect(today.getByText('1h 55m')).toBeVisible();
+  });
+
+  test('should let a visitor move a sample task with the keyboard', async ({ page }) => {
+    const tomorrow = page.getByRole('region', { name: 'Tomorrow', exact: true });
+
+    await page.getByRole('button', { name: /Food shop/ }).focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByText('Food shop is over Today.')).toBeAttached();
+    await page.keyboard.press('ArrowRight');
+    await expect(tomorrow.getByText('Food shop')).toBeVisible();
+    await page.keyboard.press('Space');
+
+    await expect(page.getByText('Food shop was moved to Tomorrow.')).toBeAttached();
+    await expect(tomorrow.getByText('Food shop')).toBeVisible();
+  });
+
+  test('should not lose a sample task to the day that phones hide', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.getByText('Food shop').scrollIntoViewIfNeeded();
+    await page.getByText('Food shop').hover();
+    await page.mouse.down();
+    await page.mouse.move(2, 2, { steps: 15 });
+    await page.mouse.up();
+
+    await expect(page.getByRole('button', { name: /Food shop/ })).toBeVisible();
   });
 
   test('should display the footer note', async ({ page }) => {
