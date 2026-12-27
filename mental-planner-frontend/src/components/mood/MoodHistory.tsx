@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/utils'
+import WithdrawMoodConsent from '@/components/mood/WithdrawMoodConsent'
 import { MOOD_OPTIONS } from '@/components/mood/MoodSelector'
 import { useMoodEntries, useWaitingMoodEntries } from '@/mood/useMoodJournal'
 import type { MoodEntryCreationDTO } from '@/types'
@@ -63,6 +64,7 @@ export default function MoodHistory() {
             ))}
           </ul>
         )}
+        <WithdrawMoodConsent hasEntries={entries.length > 0} />
       </CardContent>
     </Card>
   )

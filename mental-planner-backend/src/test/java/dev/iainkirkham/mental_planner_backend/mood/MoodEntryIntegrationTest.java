@@ -42,6 +42,9 @@ class MoodEntryIntegrationTest {
     @Autowired
     private MoodEntryRepository moodEntryRepository;
 
+    @Autowired
+    private MoodConsentRepository moodConsentRepository;
+
     // Use a fixed instant for deterministic tests
     private static final Instant FIXED_NOW = Instant.parse("2025-12-01T00:00:00Z");
 
@@ -66,9 +69,15 @@ class MoodEntryIntegrationTest {
     }
 
     @BeforeEach
+    void setUp() {
+        cleanUp();
+        moodConsentRepository.save(new MoodConsent(TestAuthenticationConfig.TEST_USER_ID, FIXED_NOW));
+    }
+
     @AfterEach
     void cleanUp() {
         moodEntryRepository.deleteAll();
+        moodConsentRepository.deleteAll();
     }
 
     @Test

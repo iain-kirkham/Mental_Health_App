@@ -1,6 +1,8 @@
 package dev.iainkirkham.mental_planner_backend.mood;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,4 +38,9 @@ public interface MoodEntryRepository extends JpaRepository<MoodEntry, Long> {
      * @return list of all entries ordered by date time descending
      */
     List<MoodEntry> findByUserIdOrderByDateTimeDesc(String userId);
+
+    /** Deletes all of a user's mood entries, without loading them. */
+    @Modifying
+    @Query("DELETE FROM MoodEntry m WHERE m.userId = :userId")
+    void deleteAllOf(String userId);
 }
