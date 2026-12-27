@@ -54,6 +54,14 @@ test.describe('Home Page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
   });
 
+  test('should link to the terms of use without signing in', async ({ page }) => {
+    const link = page.getByRole('main').getByRole('link', { name: 'Terms of use' });
+
+    await Promise.all([page.waitForURL('**/terms'), link.click()]);
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Terms of use' })).toBeVisible();
+  });
+
   test('should show an icon on each tool link', async ({ page }) => {
     const main = page.getByRole('main');
     for (const name of [/Planner/, /Focus sessions/, /Mood tracker/]) {

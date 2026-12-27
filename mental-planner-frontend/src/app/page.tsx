@@ -58,9 +58,14 @@ export default function Home() {
 
         <footer className="mt-16 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 text-sm text-muted-foreground/80">
           <p>Made by one ADHD brain, for others like it.</p>
-          <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
-            Privacy policy
-          </Link>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+              Privacy policy
+            </Link>
+            <Link href="/terms" className="underline underline-offset-4 hover:text-foreground">
+              Terms of use
+            </Link>
+          </div>
         </footer>
       </PageInset>
     </main>
