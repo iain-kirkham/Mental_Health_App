@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import { CHANNEL_COLORS, normalizeCategoryKey } from '@/lib/channel-color'
 import { useChannelColor } from '@/hooks/useChannelColor'
-import { useCategoryColorStore } from '@/store/categoryColorStore'
+import { useSetCategoryColor } from '@/hooks/useCategoryColors'
 
 interface CategoryColorPickerProps {
   category: string
@@ -17,7 +17,7 @@ interface CategoryColorPickerProps {
  * see useChannelColor. Kept as a compact popover rather than an inline row of swatches, which
  * blew out the metadata bar's width on both desktop and mobile. */
 export default function CategoryColorPicker({ category }: CategoryColorPickerProps) {
-  const setCategoryColorIndex = useCategoryColorStore((state) => state.setCategoryColorIndex)
+  const setCategoryColor = useSetCategoryColor()
   const channelColor = useChannelColor(category)
 
   const key = normalizeCategoryKey(category)
@@ -42,7 +42,7 @@ export default function CategoryColorPicker({ category }: CategoryColorPickerPro
               <button
                 key={entry.name}
                 type="button"
-                onClick={() => setCategoryColorIndex(key, index)}
+                onClick={() => setCategoryColor(key, index)}
                 className={cn(
                   'flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-110',
                   entry.dot,
@@ -58,7 +58,7 @@ export default function CategoryColorPicker({ category }: CategoryColorPickerPro
           {channelColor.isOverride && (
             <button
               type="button"
-              onClick={() => setCategoryColorIndex(key, null)}
+              onClick={() => setCategoryColor(key, null)}
               className="ml-1 rounded-sm px-1.5 py-1 text-[10px] text-muted-foreground hover:bg-muted/50 hover:text-foreground"
             >
               Auto

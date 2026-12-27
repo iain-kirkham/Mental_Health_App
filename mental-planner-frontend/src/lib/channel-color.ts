@@ -1,7 +1,7 @@
 // Sunsama-style channel/tag colors: each task category gets a color drawn from the Catppuccin
 // accent palette. By default it's a stable hash of the category name (so the same tag always
 // reads the same color without needing a stored field), but a user can override any category to
-// a specific swatch via useCategoryColorStore - that override then applies everywhere the
+// a specific swatch via useSetCategoryColor - that override then applies everywhere the
 // category shows up (pill badge, card border + fill, timeline block border + fill).
 export interface ChannelColorEntry {
   name: string
