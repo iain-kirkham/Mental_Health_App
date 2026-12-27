@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useClerk, useUser } from '@clerk/nextjs'
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,6 +27,10 @@ export default function AccountPage() {
           <>
             <p className="text-sm text-muted-foreground">
               Signed in as <span className="font-medium text-foreground">{user.primaryEmailAddress?.emailAddress}</span>
+            </p>
+            <p className="text-sm text-muted-foreground">
+              See what is stored about you, and why, in the{' '}
+              <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">privacy policy</Link>.
             </p>
             <DeleteAccount />
           </>

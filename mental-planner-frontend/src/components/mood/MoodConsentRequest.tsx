@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useMoodConsent } from "@/mood/useMoodConsent";
 
@@ -12,7 +13,9 @@ export default function MoodConsentRequest() {
       <p className="text-sm text-muted-foreground">
         Your moods, and the factors and notes you add, can say something about your health. If you agree, they&apos;ll be
         stored with your account so you can look back on them. You can withdraw at any time from your journal, which
-        deletes them all.
+        deletes them all. The{" "}
+        <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">privacy policy</Link>{" "}
+        has the details.
       </p>
       <Button size="sm" onClick={give} disabled={isGiving}>
         {isGiving ? "Saving…" : "I agree to my moods being stored"}
