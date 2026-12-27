@@ -5,6 +5,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
 import { isNetworkError } from '@/lib/connectivity'
+import { CATEGORY_COLORS } from '@/hooks/useCategoryColors'
 import { taskCache } from '@/tasks/taskCache'
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
@@ -54,11 +55,11 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         maxAge: ONE_DAY_MS,
         buster: '2',
         dehydrateOptions: {
-          // Scope persistence to task queries, but keep the library's default "only
+          // Scope persistence to tasks and their category colors, but keep the library's default "only
           // persist settled queries" check too - a query still mid-fetch when the cache
           // gets saved carries a live, non-JSON-serializable `promise` reference that
           // breaks restore (`promise.then is not a function`) once deserialize.
-          shouldDehydrateQuery: (query) => query.queryKey[0] === 'tasks' && query.state.status === 'success',
+          shouldDehydrateQuery: (query) => (query.queryKey[0] === 'tasks' || query.queryKey[0] === CATEGORY_COLORS) && query.state.status === 'success',
           // Unsaved Task changes are kept by the changeQueue instead. Restored from here, every open
           // tab would save its own copy.
           shouldDehydrateMutation: () => false,

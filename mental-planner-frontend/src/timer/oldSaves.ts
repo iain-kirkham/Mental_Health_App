@@ -69,6 +69,19 @@ export const hasOldSave = (runKey: string): boolean => readItem(PENDING_PREFIX +
 export const hadEnded = (runKey: string): boolean =>
   readLedger(runKey).ended || !!readJson<OldSave>(PENDING_PREFIX + runKey)?.entry;
 
+/** What is waiting for this user, by storage key. */
+export const oldSavesOf = (userId: string | null): string[] =>
+  keysStartingWith(PENDING_PREFIX).filter((key) => {
+    const owner = readJson<OldSave>(key)?.userId;
+    return owner === null || owner === userId;
+  });
+
+export function forgetOldSaves(userId: string | null): void {
+  oldSavesOf(userId).forEach(removeItem);
+  // Another user's waiting time still needs this, so that it isn't counted twice.
+  if (keysStartingWith(PENDING_PREFIX).length === 0) removeItem(LEDGER_KEY);
+}
+
 /** Sends what is left for this user. Never rejects: what fails stays for next time. */
 export async function sendOldSaves(server: OldTimerServer, userId: string | null): Promise<void> {
   if (keysStartingWith(PENDING_PREFIX).length === 0) return;

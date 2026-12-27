@@ -6,9 +6,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.crypto.SecretKey;
 import java.util.Base64;
+import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,6 +32,40 @@ class UserDataKeyServiceIntegrationTest {
 
     @Autowired
     private MasterKeyProvider masterKeyProvider;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Test
+    void newKey_isKeptWhenTheChangeThatNeededItIsRolledBack() {
+        String userId = "user_rolled_back_" + System.nanoTime();
+
+        SecretKey handedOut = new TransactionTemplate(transactionManager).execute(change -> {
+            change.setRollbackOnly();
+            return userDataKeyService.getDataKey(userId);
+        });
+
+        // It may be cached and used again, so losing it would make that data unreadable for good.
+        String wrappedDek = userEncryptionKeyRepository.findById(userId).orElseThrow().getWrappedDek();
+        assertThat(encryptionService.decryptToBytes(wrappedDek, masterKeyProvider.getMasterKey()))
+                .isEqualTo(handedOut.getEncoded());
+    }
+
+    @Test
+    void newKey_isTheSameForRequestsThatNeedItAtOnce() {
+        for (int i = 0; i < 10; i++) {
+            String userId = "user_race_" + System.nanoTime();
+
+            List<String> handedOut = IntStream.range(0, 8).parallel()
+                    .mapToObj(request -> Base64.getEncoder().encodeToString(userDataKeyService.getDataKey(userId).getEncoded()))
+                    .distinct()
+                    .toList();
+
+            String wrappedDek = userEncryptionKeyRepository.findById(userId).orElseThrow().getWrappedDek();
+            assertThat(handedOut).containsExactly(Base64.getEncoder().encodeToString(
+                    encryptionService.decryptToBytes(wrappedDek, masterKeyProvider.getMasterKey())));
+        }
+    }
 
     @Test
     void getDataKey_forNewUser_generatesAndPersistsAWrappedKey() {

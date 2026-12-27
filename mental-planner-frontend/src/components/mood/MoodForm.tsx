@@ -2,11 +2,13 @@ import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import StatusAlerts from "@/components/StatusAlerts";
+import MoodConsentRequest from "@/components/mood/MoodConsentRequest";
 import MoodSelector from "@/components/mood/MoodSelector";
 import DateTimePickers from "@/components/mood/DateTimePickers";
 import FactorsSection from "@/components/mood/FactorsSection";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import { moodJournal } from "@/mood/moodJournal";
+import { useMoodConsent } from "@/mood/useMoodConsent";
 import { useWaitingMoodEntries } from "@/mood/useMoodJournal";
 
 const SUCCESS_SHOWN_MS = 3_000;
@@ -40,6 +42,7 @@ export default function MoodForm() {
   const [errorMessage, setErrorMessage] = useState("");
   const [savedCount, setSavedCount] = useState(0);
   const waiting = useWaitingMoodEntries().length;
+  const needsConsent = useMoodConsent().given === false;
   const isSubmitting = status === 'saving';
   const dateTime = combine(date, time);
 
@@ -80,9 +83,10 @@ export default function MoodForm() {
       />
       {waiting > 0 && !isSubmitting && (
         <p role="status" className="mb-6 max-w-md lg:max-w-none mx-auto lg:mx-0 rounded-md border border-chart-4/40 bg-chart-4/10 px-3 py-2 text-sm text-foreground">
-          {waiting === 1 ? "1 mood entry isn't" : `${waiting} mood entries aren't`} saved yet. {waiting === 1 ? "It's" : "They're"} kept in this browser, and will be saved as soon as possible.
+          {waiting === 1 ? "1 mood entry isn't" : `${waiting} mood entries aren't`} saved yet. {waiting === 1 ? "It's" : "They're"} kept in this browser, and will be saved {needsConsent ? "if you agree below" : "as soon as possible"}.
         </p>
       )}
+      <MoodConsentRequest />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch max-w-md lg:max-w-none mx-auto lg:mx-0">
         <div className="space-y-6">
@@ -108,7 +112,7 @@ export default function MoodForm() {
         <div className="lg:border-l border-border lg:pl-6 flex flex-col">
           <label className="text-sm font-semibold text-foreground mb-3 block">Notes</label>
           <Textarea placeholder="How are you feeling? What happened today?" value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 min-h-[100px] lg:min-h-[240px] resize-none lg:flex-1" disabled={isSubmitting} aria-label="Mood notes" />
-          <Button className="mt-4 h-11 font-medium disabled:opacity-50" onClick={save} disabled={selectedMood === null || !dateTime || isSubmitting} aria-label="Save mood entry">{isSubmitting ? 'Saving…' : 'Save entry'}</Button>
+          <Button className="mt-4 h-11 font-medium disabled:opacity-50" onClick={save} disabled={selectedMood === null || !dateTime || isSubmitting || needsConsent} aria-label="Save mood entry">{isSubmitting ? 'Saving…' : 'Save entry'}</Button>
         </div>
       </div>
     </div>

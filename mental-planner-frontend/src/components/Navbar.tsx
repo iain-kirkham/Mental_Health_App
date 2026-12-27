@@ -17,8 +17,10 @@ import React, { useState } from 'react'
 import PageInset from '@/components/PageInset'
 import { moodJournal } from '@/mood/moodJournal'
 import { changeQueue } from '@/tasks/changeQueue'
+import { timer } from '@/timer/timer'
 import { useRun } from '@/timer/useRun'
 import { formatTime } from '@/lib/focus-format'
+import { forgetUser } from '@/lib/forgetUser'
 import { useQueryClient } from '@tanstack/react-query'
 
 /**
@@ -78,20 +80,15 @@ export function Navbar() {
     const pathname = usePathname() || '/'
     const [mobileOpen, setMobileOpen] = useState(false)
 
-    // Task data is cached to localStorage (see QueryProvider) so it survives reloads while
-    // offline. That cache isn't scoped per-user, so it must be wiped on sign-out - otherwise
-    // the next person to use this browser/profile could read the previous user's tasks.
-    // Unsaved Task changes and mood entries are wiped for the same reason, so they get a last
-    // chance to be saved.
+    // Signing out removes everything of the user's from this browser (see forgetUser), so whatever
+    // isn't saved yet gets a last chance to be. The timer goes last: its time may be for a Task that
+    // is itself still being saved.
     const handleSignOut = async () => {
         const outboxes = [changeQueue, moodJournal]
         const left = await Promise.all(outboxes.map((outbox) => (outbox.pending().length > 0 ? outbox.flush(3_000) : 0)))
+        left.push(timer.pending().length > 0 ? await timer.flush(3_000) : 0)
         if (left.some((count) => count > 0) && !window.confirm("Some of your changes haven't been saved yet. Sign out and lose them?")) return
-        await signOut(() => {
-            outboxes.forEach((outbox) => outbox.clear())
-            queryClient.clear()
-            window.localStorage.removeItem('mha-query-cache')
-        })
+        await signOut(() => forgetUser(queryClient))
     }
 
     return (
@@ -100,7 +97,7 @@ export function Navbar() {
                 <PageInset size="wide">
                     <div className="flex items-center h-16">
                         <Link href="/" className="flex items-center gap-3" aria-label="Go to home">
-                            <span className="font-medium text-foreground">ADHD focus tool</span>
+                            <span className="font-medium text-foreground">ADHD Focus Companion</span>
                         </Link>
 
                         {/* Navigation - desktop only (center) */}
@@ -138,10 +135,10 @@ export function Navbar() {
                             <ModeToggle />
                             {isSignedIn ? (
                                 <>
-                                    <div className="hidden sm:flex items-center gap-2 text-sm font-medium text-foreground">
+                                    <Link href="/account" title="Your account" className="hidden sm:flex items-center gap-2 text-sm font-medium text-foreground hover:underline underline-offset-4">
                                         <User className="h-4 w-4 opacity-90" />
                                         <span>{user?.firstName || user?.primaryEmailAddress?.emailAddress?.split('@')[0]}</span>
-                                    </div>
+                                    </Link>
                                     <Button variant="outline" size="sm" onClick={handleSignOut}>
                                         Sign Out
                                     </Button>
@@ -200,10 +197,10 @@ export function Navbar() {
                             <div className="border-t border-border mt-3 pt-3 px-0">
                                 {isSignedIn ? (
                                     <div className="flex flex-col gap-2 px-0">
-                                        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                                        <Link href="/account" title="Your account" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 text-sm font-medium text-foreground hover:underline underline-offset-4">
                                             <User className="h-4 w-4 opacity-90" />
                                             <span>{user?.firstName || user?.primaryEmailAddress?.emailAddress?.split('@')[0]}</span>
-                                        </div>
+                                        </Link>
                                         <Button variant="outline" size="sm" onClick={handleSignOut}>
                                             Sign Out
                                         </Button>

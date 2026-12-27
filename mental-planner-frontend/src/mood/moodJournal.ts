@@ -7,6 +7,7 @@ import { createOutbox } from "@/lib/outbox";
 import type { MoodEntryCreationDTO, MoodEntryResponseDTO } from "@/types";
 
 export const MOOD_ENTRIES = ["mood-entries"];
+export const MOOD_CONSENT = ["mood-consent"];
 const SAVE_WAIT_MS = 5_000;
 /** Replies that mean the entry itself is not acceptable, so sending it again can't work. */
 const INVALID_STATUSES = [400, 413, 422];
@@ -84,11 +85,20 @@ export const moodJournal = {
       userId: userId ?? null,
       save: async (entry, retry) => {
         const arrived = retry && (await api.getMoodEntriesAt(entry.dateTime, getToken)).length > 0;
-        if (!arrived) await api.createMoodEntry(entry, getToken);
+        if (!arrived) {
+          try {
+            await api.createMoodEntry(entry, getToken);
+          } catch (error) {
+            // The user hasn't agreed to it being stored, so make sure they are asked.
+            if (error instanceof HttpError && error.status === 403) void queryClient.invalidateQueries({ queryKey: MOOD_CONSENT });
+            throw error;
+          }
+        }
         void reload();
         if (!saving.has(entry.dateTime)) toast.success("Mood entry saved.");
       },
-      // These are someone's own words, so keep them after any other kind of failure.
+      // These are someone's own words, so keep them after any other kind of failure. That includes
+      // a missing consent (403): they are sent once the user agrees.
       canRetry: (error) => !(error instanceof HttpError && INVALID_STATUSES.includes(error.status)),
       refused: (entry, error) => {
         const outcome = saving.get(entry.dateTime);

@@ -13,6 +13,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
@@ -33,6 +36,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MasterKeyRotationIntegrationTest {
 
     private static final String USER = "user_rotation";
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -118,7 +124,30 @@ class MasterKeyRotationIntegrationTest {
     /** A freshly started server: its own key cache, configured with these master keys. */
     private UserDataKeyService serverWith(String current, String previous) {
         return new UserDataKeyService(repository, encryptionService,
-                new MasterKeyProvider(current, previous), new UserDataKeyCache());
+                new MasterKeyProvider(current, previous), new UserDataKeyCache(), thisTestsTransaction());
+    }
+
+    /**
+     * New keys are normally saved in a transaction of their own. Here that would wait forever for
+     * this test's, which has deleted every key, and it would leave the new key behind afterwards.
+     */
+    private PlatformTransactionManager thisTestsTransaction() {
+        return new PlatformTransactionManager() {
+            @Override
+            public TransactionStatus getTransaction(TransactionDefinition definition) {
+                return transactionManager.getTransaction(TransactionDefinition.withDefaults());
+            }
+
+            @Override
+            public void commit(TransactionStatus status) {
+                transactionManager.commit(status);
+            }
+
+            @Override
+            public void rollback(TransactionStatus status) {
+                transactionManager.rollback(status);
+            }
+        };
     }
 
     private void rotate(String current, String previous) {

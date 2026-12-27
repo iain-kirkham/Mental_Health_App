@@ -1,8 +1,9 @@
 package dev.iainkirkham.mental_planner_backend.security;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.crypto.SecretKey;
 import java.util.Arrays;
@@ -19,15 +20,19 @@ public class UserDataKeyService {
     private final EncryptionService encryptionService;
     private final MasterKeyProvider masterKeyProvider;
     private final UserDataKeyCache keyCache;
+    private final TransactionTemplate ownTransaction;
 
     public UserDataKeyService(UserEncryptionKeyRepository repository,
                                EncryptionService encryptionService,
                                MasterKeyProvider masterKeyProvider,
-                               UserDataKeyCache keyCache) {
+                               UserDataKeyCache keyCache,
+                               PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.encryptionService = encryptionService;
         this.masterKeyProvider = masterKeyProvider;
         this.keyCache = keyCache;
+        this.ownTransaction = new TransactionTemplate(transactionManager);
+        this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
@@ -51,20 +56,19 @@ public class UserDataKeyService {
                 .orElseGet(() -> createWrappedKey(userId));
     }
 
-    @Transactional
-    protected String createWrappedKey(String userId) {
+    /**
+     * Saves the key in a transaction of its own. It is cached and used from here on, so it has to
+     * outlast the change that first needed it, even if that is rolled back.
+     */
+    private String createWrappedKey(String userId) {
         SecretKey newDataKey = encryptionService.generateKey();
         String wrapped = encryptionService.encrypt(newDataKey.getEncoded(), masterKeyProvider.getMasterKey());
 
-        try {
-            repository.save(new UserEncryptionKey(userId, wrapped));
-            return wrapped;
-        } catch (DataIntegrityViolationException raceLost) {
-            // Another concurrent request already created this user's key first - use theirs.
-            return repository.findById(userId)
-                    .map(UserEncryptionKey::getWrappedDek)
-                    .orElseThrow(() -> raceLost);
-        }
+        return ownTransaction.execute(status -> {
+            repository.insertIfAbsent(userId, wrapped);
+            // Another request may have created this user's key first - use theirs.
+            return repository.findById(userId).orElseThrow().getWrappedDek();
+        });
     }
 
     private SecretKey unwrap(String wrappedDek) {
