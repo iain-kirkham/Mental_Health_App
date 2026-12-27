@@ -11,7 +11,7 @@ export default function PrivacyPolicy() {
     <PolicyPage
       title="Privacy policy"
       lastUpdated="27 December 2026"
-      intro="ADHD Focus Companion is a planner, focus timer and mood tracker. It stores what you put into it so it can show it back to you. It has no adverts or analytics, and your data is never sold."
+      intro="ADHD Focus Companion is a planner and focus timer. It stores what you put into it so it can show it back to you. It has no adverts or analytics, and your data is never sold."
     >
       <Section title="Who runs it">
         <p>
@@ -36,9 +36,10 @@ export default function PrivacyPolicy() {
             how long, and any notes or ratings you add.
           </li>
           <li>
-            <strong className="font-medium text-foreground">Moods:</strong> your mood score, the date and time, and
-            any factors and notes you add. This can say something about your health, so please only record what
-            you&apos;re comfortable storing.
+            <strong className="font-medium text-foreground">Old mood entries:</strong> the app used to have a mood
+            tracker. If you used it, your entries (scores, dates, factors and notes) and the date you agreed to them
+            being stored are kept until they are permanently deleted from the database, or you delete your account.
+            To have yours deleted sooner, email <ContactEmail />.
           </li>
           <li>
             <strong className="font-medium text-foreground">Technical logs:</strong> our hosting providers record
@@ -59,9 +60,8 @@ export default function PrivacyPolicy() {
         <p>
           Your data is used only to provide the app, keep it secure and fix problems. Under UK data protection law,
           account, task and time data is used to provide the service you signed up for, and technical logs are used
-          for our legitimate interest in keeping it secure. Mood data is only stored with your explicit consent,
-          which the app asks for before saving your first entry, along with the date you gave it. Recording moods is
-          optional. You can withdraw your consent from your journal at any time, which deletes all your mood entries.
+          for our legitimate interest in keeping it secure. Old mood entries are only kept with the explicit consent
+          given when they were recorded. You can withdraw it at any time by email, and yours will be deleted.
         </p>
       </Section>
 
@@ -105,7 +105,7 @@ export default function PrivacyPolicy() {
       <Section title="Cookies and browser storage">
         <p>
           Clerk uses cookies to keep you signed in and protect your account. The app also keeps some data in your
-          browser, including recent tasks and category colours, timer data, changes and mood entries that
+          browser, including recent tasks and category colours, timer data, changes that
           haven&apos;t been saved yet, and your light or dark theme. None of it is used for advertising or tracking.
         </p>
         <p>
@@ -124,7 +124,7 @@ export default function PrivacyPolicy() {
 
       <Section title="Your choices and rights">
         <p>
-          You can delete tasks, subtasks, mood entries and time entries in the app. To delete your account and
+          You can delete tasks, subtasks and time entries in the app. To delete your account and
           everything in it, select your name in the menu and choose Delete account. If you can&apos;t sign in, email{' '}
           <ContactEmail /> from the address you signed up with.
         </p>

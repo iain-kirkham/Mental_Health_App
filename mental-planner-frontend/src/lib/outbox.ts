@@ -9,8 +9,6 @@ export interface OutboxServer<Item> {
   save(item: Item, retry: boolean): Promise<void>;
   /** The server refused this item, so it has been dropped. */
   refused(item: Item, error: unknown): void;
-  /** Whether to keep an item after this error and try again, if not the usual rule. */
-  canRetry?(error: unknown): boolean;
   /** Another tab finished with an item, so this one should load the result. */
   reload(): Promise<unknown>;
 }
@@ -87,7 +85,7 @@ export function createOutbox<Item>(prefix: string, lockName: string) {
           await sendingTo.save(next.change, next.attempted ?? false);
           forget(next.key);
         } catch (error) {
-          if ((sendingTo.canRetry ?? canRetryLater)(error)) {
+          if (canRetryLater(error)) {
             retryTimer = setTimeout(send, RETRY_MS);
             return;
           }

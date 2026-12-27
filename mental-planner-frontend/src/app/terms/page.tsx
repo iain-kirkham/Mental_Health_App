@@ -12,7 +12,7 @@ export default function TermsOfUse() {
     <PolicyPage
       title="Terms of use"
       lastUpdated="27 December 2026"
-      intro="These terms apply when you use ADHD Focus Companion, a free planner, focus timer and mood tracker. By creating an account or using the app, you agree to them. If you don't agree, please don't use it."
+      intro="These terms apply when you use ADHD Focus Companion, a free planner and focus timer. By creating an account or using the app, you agree to them. If you don't agree, please don't use it."
     >
       <Section title="Who runs it">
         <p>
@@ -22,9 +22,8 @@ export default function TermsOfUse() {
 
       <Section title="Not medical advice or a crisis service">
         <p>
-          The app is for planning and personal reflection. It doesn&apos;t diagnose or treat ADHD or any other
-          condition, and it isn&apos;t a replacement for a doctor or therapist. Nobody monitors what you write in it,
-          including your mood entries.
+          The app is for planning and tracking your time. It doesn&apos;t diagnose or treat ADHD or any other
+          condition, and it isn&apos;t a replacement for a doctor or therapist. Nobody monitors what you write in it.
         </p>
         <p>
           If you or someone else is in danger, call 999 or your local emergency number. In the UK, you can also call
@@ -51,7 +50,7 @@ export default function TermsOfUse() {
 
       <Section title="What you put in it">
         <p>
-          Your tasks, notes, moods and everything else you add stay yours. You allow the app to store and process them
+          Your tasks, notes and everything else you add stay yours. You allow the app to store and process them
           only so it can work for you. The{' '}
           <Link href="/privacy" className="text-primary underline underline-offset-4">
             privacy policy

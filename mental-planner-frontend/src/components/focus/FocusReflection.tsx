@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import MoodOption from "@/components/mood/MoodOption";
+import EnergyOption from "@/components/focus/EnergyOption";
 import { toFriendlyMessage } from "@/lib/connectivity";
 import { getScoreEmoji, ENERGY_RATING_OPTIONS } from "@/lib/focus-format";
 import { timeEntryStore } from "@/timeEntries/timeEntries";
@@ -88,7 +88,7 @@ function ReflectionForm({ session, onDone }: { session: CompletedFocusSession; o
                         </label>
                         <div className="flex gap-3">
                             {ENERGY_RATING_OPTIONS.map((option) => (
-                                <MoodOption<EnergyRating>
+                                <EnergyOption<EnergyRating>
                                     key={option.value}
                                     value={option.value}
                                     label={option.label}

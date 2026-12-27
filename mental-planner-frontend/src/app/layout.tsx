@@ -10,7 +10,6 @@ import {
 import { Navbar } from '@/components/Navbar'
 import { ThemeProvider } from '@/components/theme-provider'
 import { FocusReflection } from '@/components/focus/FocusReflection'
-import { MoodStoreBridge } from '@/components/MoodStoreBridge'
 import { TaskStoreBridge } from '@/components/TaskStoreBridge'
 import { TimerStoreBridge } from '@/components/TimerStoreBridge'
 import { QueryProvider } from '@/components/QueryProvider'
@@ -28,7 +27,7 @@ const geistMono = localFont({
 
 export const metadata: Metadata = {
   title: "ADHD Focus Companion",
-  description: "A mental health toolkit designed with ADHD in mind - hyperfocus management and mood tracking",
+  description: "A planner and focus timer designed with ADHD in mind",
 };
 
 export default function RootLayout({
@@ -46,7 +45,6 @@ export default function RootLayout({
             <QueryProvider>
               <TaskStoreBridge />
               <TimerStoreBridge />
-              <MoodStoreBridge />
               <Navbar />
               {children}
               <FocusReflection />

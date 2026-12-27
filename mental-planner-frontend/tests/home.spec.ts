@@ -13,7 +13,7 @@ test.describe('Home Page', () => {
     await expect(page.getByText(/Built for brains that don't do rigid time-blocking/)).toBeVisible();
   });
 
-  test('should display all three tool links', async ({ page }) => {
+  test('should display both tool links', async ({ page }) => {
     const main = page.getByRole('main');
 
     await expect(main.getByRole('link', { name: /Planner/ })).toHaveAttribute('href', '/planner');
@@ -21,9 +21,6 @@ test.describe('Home Page', () => {
 
     await expect(main.getByRole('link', { name: /Focus sessions/ })).toHaveAttribute('href', '/focus');
     await expect(main.getByText('Run a focus timer against a task')).toBeVisible();
-
-    await expect(main.getByRole('link', { name: /Mood tracker/ })).toHaveAttribute('href', '/mood-tracker');
-    await expect(main.getByText("Log how you're doing")).toBeVisible();
   });
 
   test('should navigate to the focus timer when clicking Focus sessions', async ({ page }) => {
@@ -32,14 +29,6 @@ test.describe('Home Page', () => {
     await Promise.all([page.waitForURL('**/focus'), link.click()]);
 
     await expect(page.getByRole('heading', { level: 1, name: /focus timer/i })).toBeVisible();
-  });
-
-  test('should navigate to Mood Tracker when clicking Mood tracker', async ({ page }) => {
-    const link = page.getByRole('main').getByRole('link', { name: /Mood tracker/ });
-
-    await Promise.all([page.waitForURL('**/mood-tracker'), link.click()]);
-
-    await expect(page.getByRole('heading', { level: 1, name: /how are you feeling/i })).toBeVisible();
   });
 
   test('should display the footer note', async ({ page }) => {
@@ -62,9 +51,19 @@ test.describe('Home Page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Terms of use' })).toBeVisible();
   });
 
+  test('should clear unsent entries left by the old mood tracker', async ({ page }) => {
+    const leftover = () => page.evaluate(() => window.localStorage.getItem('mood-entry-v1:1'));
+    await page.evaluate(() => window.localStorage.setItem('mood-entry-v1:1', '{}'));
+    expect(await leftover()).toBe('{}');
+
+    await page.reload();
+
+    await expect.poll(leftover).toBeNull();
+  });
+
   test('should show an icon on each tool link', async ({ page }) => {
     const main = page.getByRole('main');
-    for (const name of [/Planner/, /Focus sessions/, /Mood tracker/]) {
+    for (const name of [/Planner/, /Focus sessions/]) {
       await expect(main.getByRole('link', { name }).locator('svg').first()).toBeVisible();
     }
   });
@@ -78,6 +77,5 @@ test.describe('Home Page', () => {
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'Planner' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Focus sessions' })).toBeVisible();
-    await expect(main.getByRole('heading', { name: 'Mood tracker' })).toBeVisible();
   });
 });
