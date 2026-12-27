@@ -90,8 +90,10 @@ export default function PrivacyPolicy() {
           </li>
         </List>
         <p>
-          This means your data is stored and processed outside the UK. It isn&apos;t shared with anyone else unless
-          the law requires it.
+          This means your data is stored and processed outside the UK, mainly in the United States. Clerk, Vercel and
+          Salesforce have each signed up to the UK-US data bridge (the UK Extension to the EU-US Data Privacy
+          Framework), which the UK government has approved for protecting data sent there. Your data isn&apos;t
+          shared with anyone else unless the law requires it.
         </p>
       </Section>
 
@@ -123,8 +125,12 @@ export default function PrivacyPolicy() {
         </p>
         <p>
           You can also ask for a copy of your data, ask for it to be corrected or deleted, or object to or restrict
-          how it is used. You&apos;ll get a reply within one month. If you&apos;re unhappy with how your data is
-          handled, you can complain to the{' '}
+          how it is used. You&apos;ll get a reply within one month.
+        </p>
+        <p>
+          If you&apos;re unhappy with how your data is handled, you can complain by emailing <ContactEmail />.
+          You&apos;ll hear that your complaint has arrived within 30 days, and then what was decided as soon as
+          possible. You can also complain to the{' '}
           <ExternalLink href="https://ico.org.uk/make-a-complaint/">Information Commissioner&apos;s Office</ExternalLink>.
         </p>
       </Section>
