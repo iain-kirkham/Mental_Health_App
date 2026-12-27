@@ -25,7 +25,8 @@ vi.mock("@/lib/category-colors-api", () => ({
 }));
 
 function open() {
-  const client = new QueryClient();
+  // A retry would carry on into the next test.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return renderHook(() => ({ colors: useCategoryColors(), choose: useSetCategoryColor() }), { wrapper }).result;
 }
