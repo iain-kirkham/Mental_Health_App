@@ -9,6 +9,9 @@ import TimelineGrid from "@/components/today/TimelineGrid";
 import { TaskActionsProvider } from "./taskActions";
 import { DAY, fakeTaskActions, task } from "./testHarness";
 
+// Loading these needs a sign-in, which these screens otherwise do without.
+vi.mock("@/hooks/useCategoryColors", () => ({ useCategoryColors: () => ({}), useSetCategoryColor: () => vi.fn() }));
+
 const subtask = { id: 5, taskId: 1, title: "Outline", completed: false, sortOrder: 0, plannedMinutes: null };
 const report = task({ id: 1, title: "Write report", subtasks: [subtask] });
 

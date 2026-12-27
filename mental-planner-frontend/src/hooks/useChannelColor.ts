@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
-import { useCategoryColorStore } from '@/store/categoryColorStore'
+import { useCategoryColors } from '@/hooks/useCategoryColors'
 import { CHANNEL_COLORS, defaultChannelColorIndex, normalizeCategoryKey, type ChannelColorEntry } from '@/lib/channel-color'
 
 export interface ResolvedChannelColor extends ChannelColorEntry {
@@ -27,15 +26,8 @@ export function resolveChannelColor(
   return { ...entry, index, isOverride }
 }
 
-/** Overrides live in localStorage (via useCategoryColorStore) and are hydrated after mount, so
- * the very first render always matches the server-rendered hash-based color - no hydration
- * mismatch, just a same-tick swap to the override once it's loaded. */
+/** The user's own colors load after mount, so the very first render always matches the
+ * server-rendered hash-based color - no hydration mismatch, just a swap once they're loaded. */
 export function useChannelColor(category: string | null | undefined): ResolvedChannelColor {
-  const overrides = useCategoryColorStore((state) => state.overrides)
-  const hydrate = useCategoryColorStore((state) => state.hydrate)
-  useEffect(() => {
-    hydrate()
-  }, [hydrate])
-
-  return resolveChannelColor(overrides, category)
+  return resolveChannelColor(useCategoryColors(), category)
 }
