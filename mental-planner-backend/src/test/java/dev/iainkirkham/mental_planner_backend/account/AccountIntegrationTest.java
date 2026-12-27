@@ -20,12 +20,12 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Uses a server of its own, as it goes on refusing the test user for a while. */
+/** Its server is discarded afterwards, as it goes on refusing the test user that others need. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
 @Import({TestcontainersConfiguration.class, TestAuthenticationConfig.class, TestSecurityConfiguration.class})
 @ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
+@DirtiesContext
 class AccountIntegrationTest {
 
     private static final String USER = TestAuthenticationConfig.TEST_USER_ID;
