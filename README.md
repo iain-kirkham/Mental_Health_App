@@ -4,7 +4,10 @@ A calm weekly planner and focus timer, built for days that don't go to plan. Mov
 
 **[Try the live demo](https://planner.iainkirkham.dev)**: press "Try the demo" on the home page. There is no sign-up, and you get your own temporary copy with made-up tasks. The first load can take up to half a minute if nobody has used the app for a while.
 
-![Today's view: the day's tasks on the left, and a timeline on the right with three of them placed at set times](docs/images/today.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/today-dark.png">
+  <img src="docs/images/today.png" alt="Today's view: the day's tasks on the left, and a timeline on the right with three of them placed at set times">
+</picture>
 
 ## What it does
 
@@ -12,23 +15,35 @@ A calm weekly planner and focus timer, built for days that don't go to plan. Mov
 
 Drag tasks between days, and add subtasks, priorities and coloured categories. Today gets the most room. You can also place its tasks on a timeline and stretch them to fit.
 
-![Week view: a column of tasks for each day, with today's column wider than the rest](docs/images/week.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/week-dark.png">
+  <img src="docs/images/week.png" alt="Week view: a column of tasks for each day, with today's column wider than the rest">
+</picture>
 
 ### Focus on one thing
 
 Focus mode fills the screen with a single task, its subtasks and its notes. Instead of a ticking countdown, the timer card slowly fills with the task's colour.
 
-![Focus mode: one task with its subtasks and notes, beside a timer card partly filled with colour that says how many minutes are left](docs/images/focus.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/focus-dark.png">
+  <img src="docs/images/focus.png" alt="Focus mode: one task with its subtasks and notes, beside a timer card partly filled with colour that says how many minutes are left">
+</picture>
 
 When a session ends, you can say how it went and whether it left you energised or drained.
 
-<img src="docs/images/after-session.png" width="480" alt="The question asked after a session: five faces from Rough to Great, a choice of Energised or Drained, and a box for notes">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/after-session-dark.png">
+  <img src="docs/images/after-session.png" width="480" alt="The question asked after a session: five faces from Rough to Great, a choice of Energised or Drained, and a box for notes">
+</picture>
 
 ### See where the time went
 
 Each day's tasks are drawn to the same scale, with the time spent over the time planned.
 
-![Time history for one day: a bar for each task, one shorter than its plan and one longer](docs/images/history.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
+  <img src="docs/images/history.png" alt="Time history for one day: a bar for each task, one shorter than its plan and one longer">
+</picture>
 
 ### Pick up where you left off
 
