@@ -4,14 +4,12 @@ import { useState, type ReactNode } from 'react'
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
-  useSensor,
-  useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { TIMELINE_DROPPABLE_ID } from '@/components/today/TimelineGrid'
 import { useChannelColor } from '@/hooks/useChannelColor'
+import { useTaskSensors } from '@/hooks/useTaskSensors'
 import { placeAt, stretchBy } from '@/lib/time-box'
 import { parseDragId } from '@/lib/timeline-drag-ids'
 import { cn } from '@/lib/utils'
@@ -47,7 +45,7 @@ interface TimeBoxingProps {
  * around it and resized. */
 export default function TimeBoxing({ date, tasks, onPickUp, children }: TimeBoxingProps) {
   const { updateTask } = useTaskActions()
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const sensors = useTaskSensors()
   const [draggedTask, setDraggedTask] = useState<TaskResponseDTO | null>(null)
   const findTask = (id: number) => tasks.find((task) => task.id === id) ?? null
 

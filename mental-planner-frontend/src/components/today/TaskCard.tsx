@@ -7,6 +7,7 @@ import { Checkbox, CHECKED_DONE } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { cn, formatClock, formatSpentOfPlanned } from '@/lib/utils'
 import { priorityDotClass, priorityLabel } from '@/lib/task-priority'
+import { NO_DRAG } from '@/hooks/useTaskSensors'
 import { useChannelColor } from '@/hooks/useChannelColor'
 import { useTaskRun } from '@/timer/useRun'
 import { useTaskActions } from '@/tasks/taskActions'
@@ -55,7 +56,7 @@ export default function TaskCard({
         if (event.key === 'Enter' && event.target === event.currentTarget) openDetail(task)
       }}
       className={cn(
-        'group cursor-pointer rounded-md border p-2.5 text-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        'group cursor-pointer select-none [-webkit-touch-callout:none] rounded-md border p-2.5 text-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         task.completed
           ? 'border-transparent py-1.5 hover:bg-muted/50'
           : cn('bg-card hover:shadow-md', task.category ? cn(channelColor.cardBorder, channelColor.cardFill) : 'border-border')
@@ -67,7 +68,7 @@ export default function TaskCard({
         <Checkbox
           checked={task.completed}
           onCheckedChange={(checked) => setTaskCompletion(task.id, checked === true)}
-          onPointerDown={(event) => event.stopPropagation()}
+          {...NO_DRAG}
           onClick={(event) => event.stopPropagation()}
           aria-label="Done"
           className={cn('mt-0.5 rounded-full', CHECKED_DONE)}
@@ -97,7 +98,7 @@ export default function TaskCard({
               <Checkbox
                 checked={subtask.completed}
                 onCheckedChange={(checked) => updateSubtask(task.id, subtask.id, { completed: checked === true })}
-                onPointerDown={(event) => event.stopPropagation()}
+                {...NO_DRAG}
                 onClick={(event) => event.stopPropagation()}
                 aria-label={subtask.title}
                 className={cn('h-3.5 w-3.5 rounded-full', CHECKED_DONE)}
@@ -119,7 +120,7 @@ export default function TaskCard({
                 autoFocus
                 value={subtaskTitle}
                 onChange={(event) => setSubtaskTitle(event.target.value)}
-                onPointerDown={(event) => event.stopPropagation()}
+                {...NO_DRAG}
                 onBlur={() => {
                   if (subtaskTitle.trim()) addSubtask(task.id, subtaskTitle)
                   setSubtaskTitle('')
@@ -156,7 +157,7 @@ export default function TaskCard({
             )}
             <button
               type="button"
-              onPointerDown={(event) => event.stopPropagation()}
+              {...NO_DRAG}
               onClick={(event) => {
                 event.stopPropagation()
                 setAddingSubtask(true)
