@@ -7,6 +7,7 @@ import { fakeTaskActions, task as makeTask } from "@/tasks/testHarness";
 
 // Loading these needs a sign-in, which this window otherwise does without.
 vi.mock("@/hooks/useCategoryColors", () => ({ useCategoryColors: () => ({}), useSetCategoryColor: () => vi.fn() }));
+vi.mock("@/hooks/useImportantCategories", () => ({ useImportantCategories: () => ["health"], useSetCategoryImportant: () => vi.fn() }));
 
 const task = makeTask({ id: 1, title: "Write report" });
 
@@ -63,4 +64,14 @@ it("offers a session as long as the planned time, already chosen", () => {
   expect(screen.getByRole("button", { name: "90 min" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   expect(screen.getByRole("timer").textContent).toBe("About 90 minutes left");
+});
+
+it("says why a Task counts as important, and lets the user overrule it", () => {
+  const { updateTask } = renderModal(makeTask({ id: 1, category: "Health" }));
+  const important = screen.getByRole("button", { name: "Important: #Health" });
+  expect(important.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Urgent" }).getAttribute("aria-pressed")).toBe("false");
+
+  fireEvent.click(important);
+  expect(updateTask).toHaveBeenCalledWith(1, { important: false });
 });

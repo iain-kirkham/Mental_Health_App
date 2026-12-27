@@ -28,8 +28,9 @@ export default function PrivacyPolicy() {
             and IP address. Our sign-in provider, Clerk, holds these.
           </li>
           <li>
-            <strong className="font-medium text-foreground">Tasks:</strong> titles, descriptions, categories and
-            their colours, subtasks, dates, priorities and planned and tracked time.
+            <strong className="font-medium text-foreground">Tasks:</strong> titles, descriptions, categories, their
+            colours and which are important to you, subtasks, dates, whether a task is important or urgent, and planned
+            and tracked time.
           </li>
           <li>
             <strong className="font-medium text-foreground">Focus and time history:</strong> when you worked and for
@@ -100,7 +101,7 @@ export default function PrivacyPolicy() {
       <Section title="Cookies and browser storage">
         <p>
           Clerk uses cookies to keep you signed in and protect your account. The app also keeps some data in your
-          browser, including recent tasks and category colours, timer data, changes that
+          browser, including recent tasks and category settings, timer data, changes that
           haven&apos;t been saved yet, and your light or dark theme. None of it is used for advertising or tracking.
         </p>
         <p>

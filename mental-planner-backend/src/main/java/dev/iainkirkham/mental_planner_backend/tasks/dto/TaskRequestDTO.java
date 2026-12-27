@@ -1,6 +1,5 @@
 package dev.iainkirkham.mental_planner_backend.tasks.dto;
 
-import dev.iainkirkham.mental_planner_backend.tasks.TaskPriority;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -42,5 +41,11 @@ public class TaskRequestDTO {
 
     private boolean archived;
 
-    private TaskPriority priority;
+    private LocalDate dueDate;
+
+    /** Null to work it out from the category. */
+    private Boolean important;
+
+    /** Null to work it out from the due date. */
+    private Boolean urgent;
 }

@@ -57,7 +57,9 @@ function createTaskCache(queryClient: QueryClient) {
       plannedMinutes: task.plannedMinutes,
       category: task.category,
       archived: task.archived,
-      priority: task.priority,
+      dueDate: task.dueDate,
+      important: task.important,
+      urgent: task.urgent,
       ...changes,
     };
     putTask(await api.updateTask(task.id, request, getToken));

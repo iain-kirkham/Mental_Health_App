@@ -11,6 +11,7 @@ import { DAY, fakeTaskActions, task } from "./testHarness";
 
 // Loading these needs a sign-in, which these screens otherwise do without.
 vi.mock("@/hooks/useCategoryColors", () => ({ useCategoryColors: () => ({}), useSetCategoryColor: () => vi.fn() }));
+vi.mock("@/hooks/useImportantCategories", () => ({ useImportantCategories: () => ["health"], useSetCategoryImportant: () => vi.fn() }));
 
 const subtask = { id: 5, taskId: 1, title: "Outline", completed: false, sortOrder: 0, plannedMinutes: null };
 const report = task({ id: 1, title: "Write report", subtasks: [subtask] });
@@ -103,7 +104,7 @@ it("the new Task dialog adds a Task to its day", () => {
   fireEvent.change(next, { target: { value: "Typed but not entered" } });
   fireEvent.submit(title);
   expect(actions.addTask).toHaveBeenCalledWith(DAY, "Water plants", {
-    description: null, category: null, plannedMinutes: null, priority: "NORMAL",
+    description: null, category: null, plannedMinutes: null, dueDate: null, important: null, urgent: null,
     subtasks: ["Fill the can", "Kitchen", "Typed but not entered"],
   });
 });

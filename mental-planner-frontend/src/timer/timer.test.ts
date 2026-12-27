@@ -62,7 +62,7 @@ function task(id: number, overrides: Partial<TaskResponseDTO> = {}): TaskRespons
     actualMinutes: 10,
     category: null,
     archived: false,
-    priority: "NORMAL",
+    dueDate: null, important: null, urgent: null,
     subtasks: [],
     ...overrides,
   };

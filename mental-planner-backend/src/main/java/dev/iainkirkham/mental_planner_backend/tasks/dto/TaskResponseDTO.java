@@ -1,7 +1,6 @@
 package dev.iainkirkham.mental_planner_backend.tasks.dto;
 
 import dev.iainkirkham.mental_planner_backend.subtasks.dto.SubtaskResponseDTO;
-import dev.iainkirkham.mental_planner_backend.tasks.TaskPriority;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -31,6 +30,8 @@ public class TaskResponseDTO {
     private int actualMinutes;
     private String category;
     private boolean archived;
-    private TaskPriority priority;
+    private LocalDate dueDate;
+    private Boolean important;
+    private Boolean urgent;
     private List<SubtaskResponseDTO> subtasks;
 }

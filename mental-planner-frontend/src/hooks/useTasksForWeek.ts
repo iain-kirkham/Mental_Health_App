@@ -9,7 +9,7 @@ import { changeQueue } from "@/tasks/changeQueue";
 import { taskCache } from "@/tasks/taskCache";
 import { orderAfterMove } from "@/tasks/taskChanges";
 import { timer } from "@/timer/timer";
-import type { SubtaskRequestDTO, TaskPriority, TaskRequestDTO, TaskResponseDTO } from "@/types";
+import type { SubtaskRequestDTO, TaskRequestDTO, TaskResponseDTO } from "@/types";
 
 const POSITIONS_START = Date.UTC(2026, 0, 1);
 let lastUnseenPosition = 0;
@@ -95,7 +95,9 @@ export default function useTasksForWeek(
       description?: string | null;
       category?: string | null;
       plannedMinutes?: number | null;
-      priority?: TaskPriority;
+      dueDate?: string | null;
+      important?: boolean | null;
+      urgent?: boolean | null;
       /** The titles of its Subtasks, in order. */
       subtasks?: string[];
     }
@@ -124,7 +126,9 @@ export default function useTasksForWeek(
         plannedMinutes: details?.plannedMinutes ?? null,
         category: details?.category ?? null,
         archived: false,
-        priority: details?.priority ?? "NORMAL",
+        dueDate: details?.dueDate ?? null,
+        important: details?.important ?? null,
+        urgent: details?.urgent ?? null,
       },
     });
     (details?.subtasks ?? [])

@@ -41,7 +41,7 @@ class SampleDataIntegrationTest {
     @BeforeEach
     @AfterEach
     void cleanUp() {
-        jdbcTemplate.execute("TRUNCATE timer_run, task_time_entry, subtask, task, category_colors CASCADE");
+        jdbcTemplate.execute("TRUNCATE timer_run, task_time_entry, subtask, task, category_colors, important_categories CASCADE");
     }
 
     private HttpStatusCode addSampleData(String zone) {
@@ -66,6 +66,7 @@ class SampleDataIntegrationTest {
         }
         assertThat(list("/api/tasks?date=" + today).toString()).contains("Finish the presentation", "Add the screenshots");
         assertThat(restTemplate.getForObject("/api/category-colors", Map.class)).hasSize(4);
+        assertThat(list("/api/important-categories")).isEqualTo(List.of("health", "learning"));
         // History only ever in the past, whatever the time is now.
         assertThat(jdbcTemplate.queryForObject("SELECT max(entry_date) FROM task_time_entry", LocalDate.class)).isEqualTo(today.minusDays(1));
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM task t WHERE actual_minutes <> "

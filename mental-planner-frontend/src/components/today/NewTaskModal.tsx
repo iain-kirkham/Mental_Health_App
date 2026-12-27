@@ -5,12 +5,13 @@ import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import DatePickerButton from './DatePickerButton'
-import PriorityPicker from './PriorityPicker'
+import DueDatePicker from './DueDatePicker'
+import SortingField from './SortingField'
 import { CategoryField, GrowingTextarea, TaskSheet, TITLE_TEXT } from './TaskSheet'
 import { formatHoursAndMinutes } from '@/lib/utils'
 import { Circle, Plus, X } from 'lucide-react'
 import { useTaskActions } from '@/tasks/taskActions'
-import type { TaskPriority } from '@/types'
+import type { TaskRequestDTO } from '@/types'
 
 interface NewTaskModalProps {
   dateKey: string | null
@@ -33,7 +34,8 @@ function NewTaskForm({
   const [description, setDescription] = useState('')
   const [plannedMinutes, setPlannedMinutes] = useState('')
   const [editingPlanned, setEditingPlanned] = useState(false)
-  const [priority, setPriority] = useState<TaskPriority>('NORMAL')
+  const [dueDate, setDueDate] = useState<string | null>(null)
+  const [answers, setAnswers] = useState<Pick<TaskRequestDTO, 'important' | 'urgent'>>({ important: null, urgent: null })
   const [selectedDate, setSelectedDate] = useState(dateKey)
   const [subtasks, setSubtasks] = useState<string[]>([])
   const [nextSubtask, setNextSubtask] = useState('')
@@ -46,7 +48,8 @@ function NewTaskForm({
       description: description.trim() || null,
       category: category.trim() || null,
       plannedMinutes: plannedMinutes.trim() === '' ? null : Math.max(0, Number(plannedMinutes)),
-      priority,
+      dueDate,
+      ...answers,
       // Including one typed but not entered yet, rather than losing it.
       subtasks: [...subtasks, nextSubtask].map((subtask) => subtask.trim()).filter(Boolean),
     })
@@ -75,7 +78,7 @@ function NewTaskForm({
       <div className="flex flex-wrap items-center gap-1 pr-8">
         <CategoryField value={category} onChange={onCategoryChange} />
         <DatePickerButton value={selectedDate} onChange={setSelectedDate} />
-        <PriorityPicker value={priority} onChange={setPriority} />
+        <DueDatePicker value={dueDate} onChange={setDueDate} />
         {editingPlanned ? (
           <Input
             type="number"
@@ -103,6 +106,10 @@ function NewTaskForm({
           </button>
         )}
       </div>
+      <SortingField
+        task={{ category, dueDate, ...answers }}
+        onChange={(changes) => setAnswers({ ...answers, ...changes })}
+      />
 
       <GrowingTextarea
         value={title}
